@@ -2561,6 +2561,52 @@ fn draw_codex_provider(frame: &mut Frame, app: &app::App, area: Rect) {
     frame.render_widget(help, chunks[1]);
 }
 
+fn format_compact_tokens(tokens: f64) -> String {
+    let value = if tokens.is_finite() && tokens > 0.0 {
+        tokens
+    } else {
+        0.0
+    };
+    if value >= 1_000_000.0 {
+        format!("{:.1}M", value / 1_000_000.0)
+    } else if value >= 1_000.0 {
+        format!("{:.1}K", value / 1_000.0)
+    } else {
+        format!("{:.0}", value)
+    }
+}
+
+fn append_session_token_spans(
+    spans: &mut Vec<Span<'static>>,
+    usage: &droidgear_core::sessions::TokenUsage,
+    selected: bool,
+    t: &Theme,
+) {
+    let total_tokens = format_compact_tokens(usage.total_tokens());
+    spans.push(Span::raw("  "));
+    if selected {
+        spans.push(Span::raw(format!("{total_tokens} tok")));
+    } else {
+        spans.push(Span::styled(format!("{total_tokens} tok"), t.dim_style()));
+    }
+    if let Some(rate) = usage.cache_hit_rate() {
+        spans.push(Span::raw("  "));
+        let cache_text = format!("cache {rate:.1}%");
+        if selected {
+            spans.push(Span::raw(cache_text));
+        } else {
+            let style = if rate >= 70.0 {
+                t.success_fg_style()
+            } else if rate >= 30.0 {
+                t.warning_fg_style()
+            } else {
+                t.dim_style()
+            };
+            spans.push(Span::styled(cache_text, style));
+        }
+    }
+}
+
 fn draw_sessions(frame: &mut Frame, app: &app::App, area: Rect) {
     let t = theme();
     let chunks = Layout::default()
@@ -2571,23 +2617,19 @@ fn draw_sessions(frame: &mut Frame, app: &app::App, area: Rect) {
     let mut items: Vec<ListItem> = Vec::new();
     for (i, s) in app.sessions.iter().enumerate() {
         let selected = i == app.sessions_index;
-        if selected {
-            items.push(ListItem::new(Line::from(vec![
-                Span::raw(s.title.clone()),
-                Span::raw("  "),
-                Span::raw(format!("[{}]", s.project)),
-                Span::raw("  "),
-                Span::styled(s.model.clone(), t.key_style()),
-            ])));
-        } else {
-            items.push(ListItem::new(Line::from(vec![
-                Span::raw(s.title.clone()),
-                Span::raw("  "),
-                Span::styled(format!("[{}]", s.project), t.dim_style()),
-                Span::raw("  "),
-                Span::styled(s.model.clone(), t.key_style()),
-            ])));
-        }
+        let mut spans = vec![
+            Span::raw(s.title.clone()),
+            Span::raw("  "),
+            if selected {
+                Span::raw(format!("[{}]", s.project))
+            } else {
+                Span::styled(format!("[{}]", s.project), t.dim_style())
+            },
+            Span::raw("  "),
+            Span::styled(s.model.clone(), t.key_style()),
+        ];
+        append_session_token_spans(&mut spans, &s.token_usage, selected, t);
+        items.push(ListItem::new(Line::from(spans)));
     }
     if items.is_empty() {
         items.push(ListItem::new(Line::from(Span::styled(
@@ -2614,7 +2656,8 @@ fn draw_codex_sessions(frame: &mut Frame, app: &app::App, area: Rect) {
         .split(area);
 
     let mut items: Vec<ListItem> = Vec::new();
-    for s in app.codex_sessions.iter() {
+    for (i, s) in app.codex_sessions.iter().enumerate() {
+        let selected = i == app.codex_sessions_index;
         let project = s
             .project
             .rsplit('/')
@@ -2626,15 +2669,25 @@ fn draw_codex_sessions(frame: &mut Frame, app: &app::App, area: Rect) {
         } else {
             &s.model_provider
         };
-        items.push(ListItem::new(Line::from(vec![
+        let mut spans = vec![
             Span::raw(s.title.clone()),
             Span::raw("  "),
-            Span::styled(format!("[{}]", project), t.dim_style()),
+            if selected {
+                Span::raw(format!("[{project}]"))
+            } else {
+                Span::styled(format!("[{project}]"), t.dim_style())
+            },
             Span::raw("  "),
-            Span::styled(provider, t.dim_style()),
+            if selected {
+                Span::raw(provider.to_string())
+            } else {
+                Span::styled(provider.to_string(), t.dim_style())
+            },
             Span::raw("  "),
             Span::styled(s.model.clone(), t.key_style()),
-        ])));
+        ];
+        append_session_token_spans(&mut spans, &s.token_usage.to_token_usage(), selected, t);
+        items.push(ListItem::new(Line::from(spans)));
     }
     if items.is_empty() {
         items.push(ListItem::new(Line::from(Span::styled(
@@ -2663,22 +2716,38 @@ fn draw_pi_sessions(frame: &mut Frame, app: &app::App, area: Rect) {
         .split(area);
 
     let mut items: Vec<ListItem> = Vec::new();
-    for session in &app.pi_sessions {
+    for (i, session) in app.pi_sessions.iter().enumerate() {
+        let selected = i == app.pi_sessions_index;
         let project = session
             .project
             .rsplit(['/', '\\'])
             .next()
             .filter(|part| !part.is_empty())
             .unwrap_or("unknown");
-        items.push(ListItem::new(Line::from(vec![
+        let mut spans = vec![
             Span::raw(session.title.clone()),
             Span::raw("  "),
-            Span::styled(format!("[{project}]"), t.dim_style()),
+            if selected {
+                Span::raw(format!("[{project}]"))
+            } else {
+                Span::styled(format!("[{project}]"), t.dim_style())
+            },
             Span::raw("  "),
             Span::styled(session.model.clone(), t.key_style()),
             Span::raw("  "),
-            Span::styled(format!("{} messages", session.message_count), t.dim_style()),
-        ])));
+            if selected {
+                Span::raw(format!("{} messages", session.message_count))
+            } else {
+                Span::styled(format!("{} messages", session.message_count), t.dim_style())
+            },
+        ];
+        append_session_token_spans(
+            &mut spans,
+            &session.token_usage.to_token_usage(),
+            selected,
+            t,
+        );
+        items.push(ListItem::new(Line::from(spans)));
     }
     if items.is_empty() {
         items.push(ListItem::new(Line::from(Span::styled(
@@ -2705,7 +2774,8 @@ fn draw_dsh_sessions(frame: &mut Frame, app: &app::App, area: Rect) {
         .split(area);
 
     let mut items: Vec<ListItem> = Vec::new();
-    for session in &app.dsh_sessions {
+    for (i, session) in app.dsh_sessions.iter().enumerate() {
+        let selected = i == app.dsh_sessions_index;
         let project = session
             .project
             .rsplit(['/', '\\'])
@@ -2717,13 +2787,24 @@ fn draw_dsh_sessions(frame: &mut Frame, app: &app::App, area: Rect) {
         } else {
             format!("{}/{}", session.model_provider, session.model)
         };
-        items.push(ListItem::new(Line::from(vec![
+        let mut spans = vec![
             Span::raw(session.title.clone()),
             Span::raw("  "),
-            Span::styled(format!("[{project}]"), t.dim_style()),
+            if selected {
+                Span::raw(format!("[{project}]"))
+            } else {
+                Span::styled(format!("[{project}]"), t.dim_style())
+            },
             Span::raw("  "),
             Span::styled(model, t.key_style()),
-        ])));
+        ];
+        append_session_token_spans(
+            &mut spans,
+            &session.token_usage.to_token_usage(),
+            selected,
+            t,
+        );
+        items.push(ListItem::new(Line::from(spans)));
     }
     if items.is_empty() {
         items.push(ListItem::new(Line::from(Span::styled(

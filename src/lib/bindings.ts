@@ -4115,6 +4115,7 @@ export type SessionDetail_Deserialize = {
 	cwd: string,
 	modifiedAt: number | null,
 	tokenUsage: TokenUsage,
+	inclusiveTokenUsage?: TokenUsage | null,
 	messages: SessionMessage_Deserialize[],
 };
 
@@ -4127,6 +4128,7 @@ export type SessionDetail_Serialize = {
 	cwd: string,
 	modifiedAt: number | null,
 	tokenUsage: TokenUsage,
+	inclusiveTokenUsage?: TokenUsage,
 	messages: SessionMessage_Serialize[],
 };
 
@@ -4162,7 +4164,10 @@ export type SessionProject = {
 };
 
 /**  Session summary for list view */
-export type SessionSummary = {
+export type SessionSummary = SessionSummary_Serialize | SessionSummary_Deserialize;
+
+/**  Session summary for list view */
+export type SessionSummary_Deserialize = {
 	/**  Session UUID */
 	id: string,
 	/**  Session title */
@@ -4175,6 +4180,34 @@ export type SessionSummary = {
 	modifiedAt: number | null,
 	/**  Token usage */
 	tokenUsage: TokenUsage,
+	/**
+	 *  Inclusive token usage including child/subagent sessions, when present and
+	 *  different from `token_usage`
+	 */
+	inclusiveTokenUsage?: TokenUsage | null,
+	/**  Full path to the session files (without extension) */
+	path: string,
+};
+
+/**  Session summary for list view */
+export type SessionSummary_Serialize = {
+	/**  Session UUID */
+	id: string,
+	/**  Session title */
+	title: string,
+	/**  Project directory name */
+	project: string,
+	/**  Model used */
+	model: string,
+	/**  Last modified timestamp in milliseconds */
+	modifiedAt: number | null,
+	/**  Token usage */
+	tokenUsage: TokenUsage,
+	/**
+	 *  Inclusive token usage including child/subagent sessions, when present and
+	 *  different from `token_usage`
+	 */
+	inclusiveTokenUsage?: TokenUsage,
 	/**  Full path to the session files (without extension) */
 	path: string,
 };
