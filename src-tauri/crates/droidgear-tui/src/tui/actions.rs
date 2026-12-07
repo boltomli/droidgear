@@ -232,6 +232,20 @@ pub(super) fn run_action(app: &mut app::App, action: Action) -> anyhow::Result<(
             editor::open_in_pager(temp.path())?;
             Ok(())
         }
+        Action::ViewHermesSession { id } => {
+            let detail = droidgear_core::hermes_sessions::get_hermes_session_detail_for_home(
+                &app.home_dir,
+                &id,
+            )
+            .map_err(anyhow::Error::msg)?;
+            let text = format_hermes_session_detail(&detail);
+
+            let mut temp = NamedTempFile::new().context("create temp file")?;
+            temp.write_all(text.as_bytes()).context("write temp file")?;
+            temp.flush().context("flush temp file")?;
+            editor::open_in_pager(temp.path())?;
+            Ok(())
+        }
         Action::EditSpec { path } => {
             let path = PathBuf::from(path);
             editor::open_in_editor(&path)?;
@@ -269,6 +283,64 @@ pub(super) fn run_action(app: &mut app::App, action: Action) -> anyhow::Result<(
             refresh_droid_settings_files(app);
             Ok(())
         }
+        Action::TestMinimaxProvider {
+            provider_id,
+            provider,
+            model_id,
+        } => {
+            let result = droidgear_core::minimax_test::test_minimax_provider_model(
+                &provider_id,
+                &provider,
+                &model_id,
+            )
+            .map_err(anyhow::Error::msg)?;
+            app.set_toast(format_minimax_test_summary(&result), !result.success);
+            let report = format_minimax_test_report(&result);
+            let mut temp = NamedTempFile::new().context("create temp file")?;
+            temp.write_all(report.as_bytes())
+                .context("write temp file")?;
+            temp.flush().context("flush temp file")?;
+            editor::open_in_pager(temp.path())?;
+            Ok(())
+        }
+        Action::SetMinimaxDefaultModel {
+            provider_id,
+            model_id,
+        } => {
+            // Models of a custom provider need the `custom_provider:` route
+            // prefix; a bare provider/model is resolved against the managed
+            // provider tree and rejected by mcode.
+            let value =
+                droidgear_core::minimax::custom_provider_model_reference(&provider_id, &model_id);
+            droidgear_core::minimax::set_minimax_runtime_value_for_home(
+                &app.home_dir,
+                "defaultModel",
+                Some(&value),
+            )
+            .map_err(anyhow::Error::msg)?;
+            refresh_minimax(app);
+            app.set_toast(format!("defaultModel = {value}"), false);
+            Ok(())
+        }
+        Action::ViewMinimaxSession { path } => {
+            let detail = droidgear_core::minimax_sessions::get_minimax_session_detail_for_home(
+                &app.home_dir,
+                &path,
+            )
+            .map_err(anyhow::Error::msg)?;
+            let text = format_minimax_session_detail(&detail);
+
+            let mut temp = NamedTempFile::new().context("create temp file")?;
+            temp.write_all(text.as_bytes()).context("write temp file")?;
+            temp.flush().context("flush temp file")?;
+            editor::open_in_pager(temp.path())?;
+            Ok(())
+        }
+        Action::RunMinimaxCli => {
+            run_minimax_cli(&app.home_dir)?;
+            app.should_quit = true;
+            Ok(())
+        }
         Action::SetActiveClaudeSettingsFile { name } => {
             let active_label = name.clone().unwrap_or_else(|| "Global".to_string());
             droidgear_core::claude_settings_files::set_active_settings_file_for_home(
@@ -281,6 +353,131 @@ pub(super) fn run_action(app: &mut app::App, action: Action) -> anyhow::Result<(
             Ok(())
         }
     }
+}
+
+/// One-line summary of a MiniMax connectivity test.
+pub(super) fn format_minimax_test_summary(
+    result: &droidgear_core::minimax_test::MinimaxProviderTestResult,
+) -> String {
+    let status = result
+        .http_status
+        .map(|status| status.to_string())
+        .unwrap_or_else(|| "-".to_string());
+    if result.success {
+        format!(
+            "MiniMax OK {}/{} HTTP {status} {}ms matched={} endpoint={}",
+            result.provider_id,
+            result.model_id,
+            result.latency_ms,
+            if result.matched_prompt { "yes" } else { "no" },
+            result.endpoint
+        )
+    } else {
+        format!(
+            "MiniMax FAILED {}/{} HTTP {status} endpoint={} err={}",
+            result.provider_id,
+            result.model_id,
+            result.endpoint,
+            result.error.as_deref().unwrap_or("unknown error")
+        )
+    }
+}
+
+/// Full (already sanitized) report of a MiniMax connectivity test.
+pub(super) fn format_minimax_test_report(
+    result: &droidgear_core::minimax_test::MinimaxProviderTestResult,
+) -> String {
+    let mut out = String::from("MiniMax connectivity test\n\n");
+    out.push_str(&format!("Provider: {}\n", result.provider_id));
+    out.push_str(&format!("Model: {}\n", result.model_id));
+    out.push_str(&format!("API: {}\n", result.api));
+    out.push_str(&format!("Endpoint: {}\n", result.endpoint));
+    out.push_str(&format!(
+        "HTTP status: {}\n",
+        result
+            .http_status
+            .map(|status| status.to_string())
+            .unwrap_or_else(|| "-".to_string())
+    ));
+    out.push_str(&format!("Latency: {}ms\n", result.latency_ms));
+    out.push_str(&format!(
+        "Prompt matched: {}\n",
+        if result.matched_prompt { "yes" } else { "no" }
+    ));
+    out.push_str(&format!(
+        "Output truncated: {}\n",
+        if result.output_truncated { "yes" } else { "no" }
+    ));
+    out.push_str(&format!(
+        "Success: {}\n",
+        if result.success { "yes" } else { "no" }
+    ));
+    if let Some(error) = result.error.as_deref() {
+        out.push_str(&format!("Error: {error}\n"));
+    }
+    if let Some(text) = result.response_text.as_deref() {
+        out.push_str("\n--- response ---\n");
+        out.push_str(text);
+        if !text.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+    out
+}
+
+pub(super) fn format_minimax_session_detail(
+    detail: &droidgear_core::minimax_sessions::MinimaxSessionDetail,
+) -> String {
+    let summary = &detail.summary;
+    let mut out = String::new();
+    out.push_str(&format!("Title: {}\n", summary.title));
+    out.push_str(&format!("Model: {}\n", summary.model));
+    out.push_str(&format!("Messages: {}\n", summary.message_count));
+    append_token_detail_lines(&mut out, &summary.token_usage, None, Some(summary.cost));
+    out.push('\n');
+
+    for message in &detail.messages {
+        out.push_str(&format!("[{}] {}\n", message.role, message.timestamp));
+        for block in &message.content {
+            match block.content_type.as_str() {
+                "thinking" => {
+                    if let Some(thinking) = block.thinking.as_deref() {
+                        out.push_str("(thinking)\n");
+                        out.push_str(thinking);
+                        if !thinking.ends_with('\n') {
+                            out.push('\n');
+                        }
+                    }
+                }
+                "toolCall" => {
+                    out.push_str(&format!(
+                        "(tool: {})\n",
+                        block.tool_name.as_deref().unwrap_or("unknown")
+                    ));
+                    if let Some(call_id) = block.tool_call_id.as_deref() {
+                        out.push_str(&format!("  id: {call_id}\n"));
+                    }
+                    if let Some(arguments) = block.arguments_preview.as_deref() {
+                        out.push_str(&format!("  args: {arguments}\n"));
+                    }
+                    if block.is_error == Some(true) {
+                        out.push_str("  (error)\n");
+                    }
+                }
+                _ => {
+                    if let Some(text) = block.text.as_deref() {
+                        out.push_str(text);
+                        if !text.ends_with('\n') {
+                            out.push('\n');
+                        }
+                    }
+                }
+            }
+        }
+        out.push('\n');
+    }
+
+    out
 }
 
 fn format_compact_tokens(tokens: f64) -> String {
@@ -361,6 +558,60 @@ fn append_token_detail_lines(
     }
 }
 
+/// Renders the shared usage split (Hermes tasks, OMP auxiliary calls).
+///
+/// Kept to one line per row and skipped entirely when it would only restate
+/// the headline totals, so the pager stays transcript-first.
+fn append_usage_breakdown(
+    out: &mut String,
+    rows: &[droidgear_core::sessions::SessionUsageBreakdown],
+) {
+    use droidgear_core::sessions::SessionUsageBreakdown;
+    if !SessionUsageBreakdown::is_informative(rows) {
+        return;
+    }
+    let auxiliary = SessionUsageBreakdown::auxiliary_tokens(rows);
+    if auxiliary > 0.0 {
+        out.push_str(&format!(
+            "Usage by task ({} outside the transcript):\n",
+            format_compact_tokens(auxiliary)
+        ));
+    } else {
+        out.push_str("Usage by task:\n");
+    }
+    for row in rows {
+        let usage = &row.token_usage;
+        let task = if row.label.is_empty() {
+            "conversation"
+        } else {
+            row.label.as_str()
+        };
+        let model = if row.model_provider.is_empty() {
+            row.model.clone()
+        } else {
+            format!("{}/{}", row.model_provider, row.model)
+        };
+        let calls = row
+            .call_count
+            .map(|count| format!(", {count} calls"))
+            .unwrap_or_default();
+        let hint = row
+            .detail
+            .as_deref()
+            .map(|detail| format!(" ({detail})"))
+            .unwrap_or_default();
+        let cost = if row.cost > 0.0 {
+            format!(", {}", format_session_cost(row.cost))
+        } else {
+            String::new()
+        };
+        out.push_str(&format!(
+            "  {task}{hint}: {model}{calls}, {} tok{cost}\n",
+            format_compact_tokens(usage.total_tokens())
+        ));
+    }
+}
+
 pub(super) fn format_session_detail(detail: &droidgear_core::sessions::SessionDetail) -> String {
     let mut out = String::new();
     out.push_str(&format!("Title: {}\n", detail.title));
@@ -379,6 +630,66 @@ pub(super) fn format_session_detail(detail: &droidgear_core::sessions::SessionDe
         out.push_str(&format!("[{}] {}\n", m.role, m.timestamp));
         for block in &m.content {
             if let Some(text) = block.text.as_deref() {
+                out.push_str(text);
+                if !text.ends_with('\n') {
+                    out.push('\n');
+                }
+            }
+            if let Some(thinking) = block.thinking.as_deref() {
+                out.push_str("(thinking)\n");
+                out.push_str(thinking);
+                if !thinking.ends_with('\n') {
+                    out.push('\n');
+                }
+            }
+        }
+        out.push('\n');
+    }
+
+    out
+}
+
+pub(super) fn format_hermes_session_detail(
+    detail: &droidgear_core::hermes_sessions::HermesSessionDetail,
+) -> String {
+    let summary = &detail.summary;
+    let mut out = String::new();
+    out.push_str(&format!("Title: {}\n", summary.title));
+    out.push_str(&format!("Source: {}\n", summary.source));
+    out.push_str(&format!("Project: {}\n", summary.project));
+    out.push_str(&format!("Model: {}\n", summary.model));
+    out.push_str(&format!("Provider: {}\n", summary.model_provider));
+    out.push_str(&format!("Messages: {}\n", summary.message_count));
+    out.push_str(&format!("Tool calls: {}\n", summary.tool_call_count));
+    append_token_detail_lines(
+        &mut out,
+        &summary.token_usage.to_token_usage(),
+        None,
+        Some(summary.token_usage.cost),
+    );
+
+    // Auxiliary calls (title/vision generation, approval, review, probes) are
+    // billed to the session but never appear in the transcript.
+    append_usage_breakdown(&mut out, &detail.usage_breakdown);
+    out.push('\n');
+
+    for message in &detail.messages {
+        let state = if message.is_active {
+            "active"
+        } else {
+            "compacted"
+        };
+        let mut header = format!("[{} | {} | {}]", message.role, state, message.timestamp);
+        if let Some(name) = message.tool_name.as_deref() {
+            header.push_str(&format!(" · {name}"));
+        }
+        out.push_str(&header);
+        out.push('\n');
+        for block in &message.content {
+            if let Some(text) = block.text.as_deref() {
+                if block.content_type == "toolCall" {
+                    out.push_str("-> call: ");
+                }
                 out.push_str(text);
                 if !text.ends_with('\n') {
                     out.push('\n');

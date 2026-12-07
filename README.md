@@ -2,7 +2,7 @@
 
 [English](README_EN.md)
 
-[Factory Droid](https://factory.ai) / [Claude](https://claude.ai) / [OpenClaw](https://openclaw.ai) / [Codex](https://github.com/openai/codex) / [OpenCode](https://opencode.ai) / [Hermes Agent](https://hermes-agent.nousresearch.com) / [Pi](https://pi.dev) / [Dsh (DeepSeek Harness)](https://deepseek.ai) 的桌面增强管理工具。
+[Factory Droid](https://factory.ai) / [Claude](https://claude.ai) / [OpenClaw](https://openclaw.ai) / [Codex](https://github.com/openai/codex) / [OpenCode](https://opencode.ai) / [Hermes Agent](https://hermes-agent.nousresearch.com) / [Pi](https://pi.dev) / [Dsh (DeepSeek Harness)](https://deepseek.ai) / [MiniMax Code](https://code.minimax.cn) 的桌面增强管理工具。
 
 支持自定义 AI 模型（BYOK）、嵌入式终端、会话与 Specs 管理、MCP 服务器配置等。
 
@@ -123,6 +123,7 @@ GUI 的 MCP「快速添加」卡片或 TUI MCP 列表的 `b` 键会打开百智�
 - **配置管理** - Hermes Agent YAML Profile 配置管理
 - **推理强度** - 为每个 Hermes Profile 独立设置推理强度（none/minimal/low/medium/high/xhigh/max/ultra）
 - **渠道导入** - 支持从渠道导入 Hermes Agent 配置
+- **会话浏览** - 只读展示 `~/.hermes/state.db` 中记录的会话（CLI / TUI / Desktop / 网关平台），含思考过程、工具调用、Token/缓存统计，以及按任务（主对话 / 审批 / 标题生成 / 视觉 / 后台复审 / 压缩）拆分的用量明细（同一组件也用于 OMP 的旁路调用）；`state.db` 只以只读方式打开，删除与重命名请使用 `hermes sessions`
 
 ### Pi 支持
 
@@ -162,7 +163,18 @@ GUI 的 MCP「快速添加」卡片或 TUI MCP 列表的 `b` 键会打开百智�
 - **模型角色** - 管理 `~/.omp/agent/config.yml` 中全部 15 个模型角色（含 `vision`、`memory`、`image`、`judge` 等）、`defaultThinkingLevel` 与 `modelPresets`，并可从当前配置加载；删除 Provider 或缩减模型列表时自动修复失效角色
 - **渠道导入** - 从渠道创建或更新 Provider：三步选择渠道、令牌与模型，协议、Base URL 与模型参数由与 TUI 共享的核心逻辑推断
 - **模型字段** - 按模型编辑 `maxContextWindow`、`imageInputDecoder`、`omitMaxOutputTokens`、`preferWebsockets`，Provider 支持 `transport`
-- **会话历史** - 浏览 `~/.omp/agent/sessions` 的 JSONL 日志（GUI）：列表或按项目分组、渲染当前分支与思考内容、跟随新消息、隐藏空会话与删除，滚动时分批加载
+- **会话历史** - 浏览 `~/.omp/agent/sessions` 的 JSONL 日志（GUI）：列表或按项目分组、渲染当前分支与思考内容、跟随新消息、隐藏空会话与删除，滚动时分批加载；详情头部同样展开 OMP 记录在 `model_usage` 里的旁路调用（judge / 完成度探测 / 自动思考），这些调用计入花费但不出现在转录中
+
+### MiniMax Code 支持
+
+- **BYOK 自定义供应商** - 读写 `<dataDir>/config.yaml` 的 `custom_provider`：供应商键、`name` / `kind` / `enabled`、`api` 协议、`options.baseURL` / `options.apiKey` / `options.headers`，以及以真实模型 ID 为键的 `models`（`limit.context` / `limit.output`、`modalities`、`reasoning`、`thinking.effortOptions`、`tool_call`、模型级 `headers`）
+- **Runtime 配置** - 顶层 `defaultModel`、`defaultModelVariant`、`permissionMode`、`minimaxModelSource` 的读写；托管 `provider:` 树只读，仅用于选择默认模型
+- **无损写入** - 只改写被管理的块，写入前后逐键校验；托管模型树、`minimax_api`、未知键、注释与 YAML 锚点/别名原样保留；遇到流式写法、多行值或文档分隔标记时拒绝写入并说明原因
+- **连通检测** - 按保存的协议、Base URL、密钥、请求头与 `limit.output` 发起真实生成请求，只有收到助手正文才算连通，并报告 HTTP 状态、是否按提示词回复、输出是否被截断
+- **渠道导入** - 从渠道导入供应商，协议、Base URL 与模型参数由与 TUI 共享的核心逻辑推断
+- **数据目录** - 默认 `~/.minimax`，识别 `MINIMAX_DATA_DIR`（`MAVIS_DATA_DIR` 为兼容回退），也可在偏好设置 → Paths 中自定义
+- **会话浏览（只读）** - 浏览 `<dataDir>/v2/sessions` 下的会话：标题、模型、消息、思考过程、工具调用与 token 用量；不提供删除或重命名
+- **mcode CLI** - 检测是否已安装与版本，未安装时给出官方安装命令，并可在外部终端或内置终端启动 `mcode`
 
 ### Playground（模型测试台）
 
@@ -220,7 +232,7 @@ TUI 版本支持以下配置管理功能：
 - **Codex Profile**：配置文件管理、变更预览、一键应用
 - **OpenCode Profile**：Provider/Auth 配置管理
 - **OpenClaw Profile**：配置管理与应用（含 Subagents/Helpers 导航入口）
-- **Hermes Profile**：配置管理与应用
+- **Hermes Profile**：配置管理与应用，含会话浏览（只读 `state.db`）
 - **Pi Profile**：Provider/Model 配置管理与应用，`D` / `M` / `T` / `x` 编辑启动模型
 - **Dsh**：Profile 可视化配置（按 `c`）、`llm-pi-ai.providers` 与凭据管理（含渠道导入、模型拉取、官方 DeepSeek API Key、默认思考强度与默认模型）
 - **Copilot Profile**：BYOK Profile 配置管理与应用（含渠道导入、临时运行）
@@ -285,7 +297,7 @@ DroidGear 读写 `~/.factory/settings.json` 文件：
 
 ### 前置要求
 
-- Node.js 20+
+- Node.js 20.11+
 - Rust（最新稳定版）
 - 平台特定依赖：https://tauri.app/start/prerequisites/
 

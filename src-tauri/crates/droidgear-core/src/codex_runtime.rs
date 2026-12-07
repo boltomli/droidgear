@@ -903,8 +903,8 @@ env_key = "OLD_API_KEY"
         std::fs::create_dir_all(&fresh_dir).unwrap();
         std::fs::create_dir_all(&other_dir).unwrap();
 
-        let old = filetime::FileTime::from_unix_time(946684800, 0);
-        filetime::set_file_mtime(&stale_dir, old).unwrap();
+        let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(946_684_800);
+        std::fs::set_times(&stale_dir, std::fs::FileTimes::new().set_modified(old)).unwrap();
 
         let removed = cleanup_stale_runtime_homes_for_home(temp.path()).unwrap();
 

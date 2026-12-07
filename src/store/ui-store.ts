@@ -13,6 +13,7 @@ type NavigationView =
   | 'omp'
   | 'copilot'
   | 'dsh'
+  | 'minimax'
   | 'playground'
 type ToolView =
   | 'droid'
@@ -25,6 +26,7 @@ type ToolView =
   | 'omp'
   | 'copilot'
   | 'dsh'
+  | 'minimax'
 export type DroidSubView =
   | 'models'
   | 'settings'
@@ -41,11 +43,12 @@ export type CodexSubView =
 export type OpenCodeSubView = 'providers' | 'terminal'
 export type OpenClawSubView = 'providers' | 'helpers' | 'subagents' | 'terminal'
 export type ClaudeSubView = 'settings' | 'terminal'
-export type HermesSubView = 'model' | 'terminal'
+export type HermesSubView = 'model' | 'sessions' | 'terminal'
 export type PiSubView = 'providers' | 'sessions' | 'terminal'
 export type OmpSubView = 'config' | 'sessions' | 'terminal'
 export type CopilotSubView = 'profiles' | 'terminal'
 export type DshSubView = 'desktop' | 'web' | 'sessions' | 'terminal'
+export type MinimaxSubView = 'config' | 'sessions' | 'terminal'
 export type ChannelsSubView = 'detail' | 'export-templates'
 export type PlaygroundSubView = 'video' | 'image'
 
@@ -72,6 +75,7 @@ interface UIState {
   ompSubView: OmpSubView
   copilotSubView: CopilotSubView
   dshSubView: DshSubView
+  minimaxSubView: MinimaxSubView
   channelsSubView: ChannelsSubView
   playgroundSubView: PlaygroundSubView
   lastSpecExportPath: string | null
@@ -98,6 +102,7 @@ interface UIState {
   setOmpSubView: (view: OmpSubView) => void
   setCopilotSubView: (view: CopilotSubView) => void
   setDshSubView: (view: DshSubView) => void
+  setMinimaxSubView: (view: MinimaxSubView) => void
   setChannelsSubView: (view: ChannelsSubView) => void
   setPlaygroundSubView: (view: PlaygroundSubView) => void
   setLastSpecExportPath: (path: string) => void
@@ -128,6 +133,7 @@ export const useUIStore = create<UIState>()(
         ompSubView: 'config',
         copilotSubView: 'profiles',
         dshSubView: 'desktop',
+        minimaxSubView: 'config',
         channelsSubView: 'detail',
         playgroundSubView: 'video',
         lastSpecExportPath: null,
@@ -189,7 +195,8 @@ export const useUIStore = create<UIState>()(
                 view === 'pi' ||
                 view === 'omp' ||
                 view === 'copilot' ||
-                view === 'dsh'
+                view === 'dsh' ||
+                view === 'minimax'
                   ? view
                   : state.lastToolView,
             }),
@@ -226,6 +233,9 @@ export const useUIStore = create<UIState>()(
 
         setDshSubView: view =>
           set({ dshSubView: view }, undefined, 'setDshSubView'),
+
+        setMinimaxSubView: view =>
+          set({ minimaxSubView: view }, undefined, 'setMinimaxSubView'),
 
         setChannelsSubView: view =>
           set({ channelsSubView: view }, undefined, 'setChannelsSubView'),

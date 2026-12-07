@@ -1623,10 +1623,13 @@ mod tests {
         fs::create_dir_all(&fresh_dir).unwrap();
         fs::create_dir_all(&unrelated_dir).unwrap();
 
-        let two_days_ago = filetime::FileTime::from_system_time(
-            std::time::SystemTime::now() - std::time::Duration::from_secs(60 * 60 * 48),
-        );
-        filetime::set_file_mtime(&stale_dir, two_days_ago).unwrap();
+        let two_days_ago =
+            std::time::SystemTime::now() - std::time::Duration::from_secs(60 * 60 * 48);
+        fs::set_times(
+            &stale_dir,
+            std::fs::FileTimes::new().set_modified(two_days_ago),
+        )
+        .unwrap();
 
         let removed = cleanup_stale_runtime_dirs_for_home(temp.path()).unwrap();
         assert_eq!(removed, 1);

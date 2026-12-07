@@ -342,6 +342,11 @@ export const commands = {
 	getHermesConfigStatus: (options?: InvokeOptions) => typedError<HermesConfigStatus, string>(__TAURI_INVOKE("get_hermes_config_status", undefined, options)),
 	/**  Read current Hermes configuration from config files */
 	readHermesCurrentConfig: (options?: InvokeOptions) => typedError<HermesCurrentConfig, string>(__TAURI_INVOKE("read_hermes_current_config", undefined, options)),
+	listHermesSessions: (options?: InvokeOptions) => typedError<HermesSessionSummary[], string>(__TAURI_INVOKE("list_hermes_sessions", undefined, options)),
+	getHermesSessionDetail: (sessionId: string, options?: InvokeOptions) => typedError<HermesSessionDetail, string>(__TAURI_INVOKE("get_hermes_session_detail", { sessionId }, options)),
+	/**  Watches the Hermes home directory (not the database) for `state.db` writes. */
+	startHermesSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("start_hermes_sessions_watcher", undefined, options)),
+	stopHermesSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("stop_hermes_sessions_watcher", undefined, options)),
 	/**  List all Pi profiles */
 	listPiProfiles: (options?: InvokeOptions) => typedError<PiProfile[], string>(__TAURI_INVOKE("list_pi_profiles", undefined, options)),
 	/**  Get a profile by ID */
@@ -525,6 +530,43 @@ export const commands = {
 	deleteDshSession: (sessionPath: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_dsh_session", { sessionPath }, options)),
 	startDshSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("start_dsh_sessions_watcher", undefined, options)),
 	stopDshSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("stop_dsh_sessions_watcher", undefined, options)),
+	/**  Get MiniMax config status (data dir, config path, provider/model counts). */
+	getMinimaxConfigStatus: (options?: InvokeOptions) => typedError<MinimaxConfigStatus, string>(__TAURI_INVOKE("get_minimax_config_status", undefined, options)),
+	/**
+	 *  Read the managed parts of config.yaml (custom providers, runtime keys and
+	 *  the read-only list of managed models).
+	 */
+	readMinimaxConfig: (options?: InvokeOptions) => typedError<MinimaxConfig, string>(__TAURI_INVOKE("read_minimax_config", undefined, options)),
+	/**  Create or replace one custom_provider entry. */
+	saveMinimaxProvider: (providerId: string, provider: MinimaxProvider, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_minimax_provider", { providerId, provider }, options)),
+	/**  Delete one custom_provider entry. Returns whether it existed. */
+	deleteMinimaxProvider: (providerId: string, options?: InvokeOptions) => typedError<boolean, string>(__TAURI_INVOKE("delete_minimax_provider", { providerId }, options)),
+	/**
+	 *  Set or remove one top-level runtime scalar (defaultModel,
+	 *  defaultModelVariant, permissionMode, minimaxModelSource).
+	 */
+	setMinimaxRuntimeValue: (key: string, value: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_minimax_runtime_value", { key, value }, options)),
+	/**
+	 *  Run a real generation request with the values currently filled in, without
+	 *  saving them.
+	 */
+	testMinimaxProviderModel: (providerId: string, provider: MinimaxProvider, modelId: string, options?: InvokeOptions) => typedError<MinimaxProviderTestResult, string>(__TAURI_INVOKE("test_minimax_provider_model", { providerId, provider, modelId }, options)),
+	/**  Run a real generation request against a saved provider model. */
+	testSavedMinimaxProviderModel: (providerId: string, modelId: string, options?: InvokeOptions) => typedError<MinimaxProviderTestResult, string>(__TAURI_INVOKE("test_saved_minimax_provider_model", { providerId, modelId }, options)),
+	/**  Build a custom_provider entry from a channel (pure: no disk or network). */
+	prepareMinimaxChannelImport: (input: MinimaxChannelImportInput, options?: InvokeOptions) => typedError<MinimaxChannelImportResult, string>(__TAURI_INVOKE("prepare_minimax_channel_import", { input }, options)),
+	/**  List MiniMax sessions (read-only). */
+	listMinimaxSessions: (options?: InvokeOptions) => typedError<MinimaxSessionSummary[], string>(__TAURI_INVOKE("list_minimax_sessions", undefined, options)),
+	/**  Read one MiniMax session with its messages (read-only). */
+	getMinimaxSessionDetail: (sessionDir: string, options?: InvokeOptions) => typedError<MinimaxSessionDetail, string>(__TAURI_INVOKE("get_minimax_session_detail", { sessionDir }, options)),
+	/**  Probe the mcode CLI (mcode --version). */
+	getMcodeCliStatus: (options?: InvokeOptions) => typedError<MinimaxCliStatus, string>(__TAURI_INVOKE("get_mcode_cli_status", undefined, options)),
+	/**  Install commands DroidGear shows for the mcode CLI. */
+	getMcodeInstallCommands: (options?: InvokeOptions) => typedError<MinimaxInstallCommand[], string>(__TAURI_INVOKE("get_mcode_install_commands", undefined, options)),
+	/**  Command the in-app terminal should run to start the mcode CLI. */
+	getMcodeLaunchCommand: (options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("get_mcode_launch_command", undefined, options)),
+	/**  Launch the mcode CLI in the user's preferred external terminal. */
+	launchMcode: (cwd: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("launch_mcode", { cwd }, options)),
 	/**  Lists all session projects from ~/.factory/sessions directory. */
 	listSessionProjects: (options?: InvokeOptions) => typedError<SessionProject[], string>(__TAURI_INVOKE("list_session_projects", undefined, options)),
 	/**  Lists all sessions, optionally filtered by project. */
@@ -1378,6 +1420,7 @@ export type ConfigPaths_Deserialize = {
 	hermes?: string | null,
 	pi?: string | null,
 	omp?: string | null,
+	minimax?: string | null,
 };
 
 /**  User-defined configuration paths (only stores explicitly set paths) */
@@ -1391,6 +1434,7 @@ export type ConfigPaths_Serialize = {
 	hermes?: string,
 	pi?: string,
 	omp?: string,
+	minimax?: string,
 };
 
 export type ConnectionDiagnostics = ConnectionDiagnostics_Serialize | ConnectionDiagnostics_Deserialize;
@@ -2000,6 +2044,7 @@ export type EffectivePaths = {
 	hermes: EffectivePath,
 	pi: EffectivePath,
 	omp: EffectivePath,
+	minimax: EffectivePath,
 };
 
 /**  Output format */
@@ -2239,6 +2284,124 @@ export type HermesProfile_Serialize = {
 	 *  选项：none, minimal, low, medium, high, xhigh, max, ultra
 	 */
 	reasoningEffort?: string,
+};
+
+export type HermesSessionDetail = HermesSessionDetail_Serialize | HermesSessionDetail_Deserialize;
+
+export type HermesSessionDetail_Deserialize = {
+	summary: HermesSessionSummary_Deserialize,
+	messages: HermesSessionMessage_Deserialize[],
+	/**
+	 *  Per-task usage from `session_model_usage`. Hermes books the main turn
+	 *  under `task = ""` and everything it runs on the side (approval,
+	 *  title/vision generation, background review, compression) under its own
+	 *  task, so these rows explain why the session total can exceed the
+	 *  transcript's usage. See [`crate::sessions::SessionUsageBreakdown`].
+	 */
+	usageBreakdown: SessionUsageBreakdown_Deserialize[],
+};
+
+export type HermesSessionDetail_Serialize = {
+	summary: HermesSessionSummary_Serialize,
+	messages: HermesSessionMessage_Serialize[],
+	/**
+	 *  Per-task usage from `session_model_usage`. Hermes books the main turn
+	 *  under `task = ""` and everything it runs on the side (approval,
+	 *  title/vision generation, background review, compression) under its own
+	 *  task, so these rows explain why the session total can exceed the
+	 *  transcript's usage. See [`crate::sessions::SessionUsageBreakdown`].
+	 */
+	usageBreakdown: SessionUsageBreakdown_Serialize[],
+};
+
+export type HermesSessionMessage = HermesSessionMessage_Serialize | HermesSessionMessage_Deserialize;
+
+export type HermesSessionMessage_Deserialize = {
+	id: string,
+	role: string,
+	toolName?: string | null,
+	content: ContentBlock_Deserialize[],
+	/**  Message timestamp (RFC 3339), matching the other session readers. */
+	timestamp: string,
+	/**  False for rows Hermes compacted or deactivated (kept for context). */
+	isActive: boolean,
+};
+
+export type HermesSessionMessage_Serialize = {
+	id: string,
+	role: string,
+	toolName?: string,
+	content: ContentBlock_Serialize[],
+	/**  Message timestamp (RFC 3339), matching the other session readers. */
+	timestamp: string,
+	/**  False for rows Hermes compacted or deactivated (kept for context). */
+	isActive: boolean,
+};
+
+export type HermesSessionSummary = HermesSessionSummary_Serialize | HermesSessionSummary_Deserialize;
+
+export type HermesSessionSummary_Deserialize = {
+	id: string,
+	title: string,
+	/**
+	 *  Where the conversation came from (`cli`, `desktop`, `tui`, `local`,
+	 *  `weixin`, `kanban`, …).
+	 */
+	source: string,
+	model: string,
+	modelProvider: string,
+	/**  The session's working directory, used as the project label. */
+	project: string,
+	/**  Start of the conversation, milliseconds since the Unix epoch. */
+	startedAt: number | null,
+	/**  Last activity (falls back to the start), milliseconds. */
+	modifiedAt: number | null,
+	messageCount: number,
+	toolCallCount: number,
+	tokenUsage: HermesTokenUsage,
+	pinned: boolean,
+	archived: boolean,
+	parentSessionId?: string | null,
+	profile: string,
+};
+
+export type HermesSessionSummary_Serialize = {
+	id: string,
+	title: string,
+	/**
+	 *  Where the conversation came from (`cli`, `desktop`, `tui`, `local`,
+	 *  `weixin`, `kanban`, …).
+	 */
+	source: string,
+	model: string,
+	modelProvider: string,
+	/**  The session's working directory, used as the project label. */
+	project: string,
+	/**  Start of the conversation, milliseconds since the Unix epoch. */
+	startedAt: number | null,
+	/**  Last activity (falls back to the start), milliseconds. */
+	modifiedAt: number | null,
+	messageCount: number,
+	toolCallCount: number,
+	tokenUsage: HermesTokenUsage,
+	pinned: boolean,
+	archived: boolean,
+	parentSessionId?: string,
+	profile: string,
+};
+
+/**
+ *  Token accounting for one session, mirroring the other session readers so
+ *  the GUI/TUI token widgets work unchanged.
+ */
+export type HermesTokenUsage = {
+	inputTokens: number | null,
+	outputTokens: number | null,
+	cacheReadTokens: number | null,
+	cacheCreationTokens: number | null,
+	reasoningTokens: number | null,
+	totalTokens: number | null,
+	cost: number | null,
 };
 
 /**  One generated image, surfaced to the UI and stored with the task. */
@@ -2530,6 +2693,477 @@ export type McpServer_Serialize = {
 	name: string,
 	/**  Server configuration */
 	config: McpServerConfig_Serialize,
+};
+
+/**
+ *  The resolved channel/token pair plus the models the caller selected.
+ * 
+ *  Channel and model discovery stays in the caller (GUI command or TUI action)
+ *  so this module never talks to the network.
+ */
+export type MinimaxChannelImportInput = MinimaxChannelImportInput_Serialize | MinimaxChannelImportInput_Deserialize;
+
+/**
+ *  The resolved channel/token pair plus the models the caller selected.
+ * 
+ *  Channel and model discovery stays in the caller (GUI command or TUI action)
+ *  so this module never talks to the network.
+ */
+export type MinimaxChannelImportInput_Deserialize = {
+	channelName: string,
+	channelType?: string,
+	baseUrl: string,
+	platform?: string | null,
+	apiKey: string,
+	tokenName?: string,
+	providerId?: string,
+	modelIds?: string[],
+	channelModels?: MinimaxChannelModel_Deserialize[],
+	existingProviderIds?: string[],
+	/**  The live provider entry when re-importing into an existing id. */
+	existing?: MinimaxProvider_Deserialize | null,
+};
+
+/**
+ *  The resolved channel/token pair plus the models the caller selected.
+ * 
+ *  Channel and model discovery stays in the caller (GUI command or TUI action)
+ *  so this module never talks to the network.
+ */
+export type MinimaxChannelImportInput_Serialize = {
+	channelName: string,
+	channelType: string,
+	baseUrl: string,
+	platform?: string,
+	apiKey: string,
+	tokenName: string,
+	providerId: string,
+	modelIds: string[],
+	channelModels: MinimaxChannelModel_Serialize[],
+	existingProviderIds: string[],
+	/**  The live provider entry when re-importing into an existing id. */
+	existing?: MinimaxProvider_Serialize,
+};
+
+/**  The provider entry the caller saves. */
+export type MinimaxChannelImportResult = MinimaxChannelImportResult_Serialize | MinimaxChannelImportResult_Deserialize;
+
+/**  The provider entry the caller saves. */
+export type MinimaxChannelImportResult_Deserialize = {
+	providerId: string,
+	provider: MinimaxProvider_Deserialize,
+};
+
+/**  The provider entry the caller saves. */
+export type MinimaxChannelImportResult_Serialize = {
+	providerId: string,
+	provider: MinimaxProvider_Serialize,
+};
+
+/**
+ *  One model listed by a channel token. name is the display name the channel
+ *  returned; the vendored registry wins when it knows the id.
+ */
+export type MinimaxChannelModel = MinimaxChannelModel_Serialize | MinimaxChannelModel_Deserialize;
+
+/**
+ *  One model listed by a channel token. name is the display name the channel
+ *  returned; the vendored registry wins when it knows the id.
+ */
+export type MinimaxChannelModel_Deserialize = {
+	id: string,
+	name?: string | null,
+};
+
+/**
+ *  One model listed by a channel token. name is the display name the channel
+ *  returned; the vendored registry wins when it knows the id.
+ */
+export type MinimaxChannelModel_Serialize = {
+	id: string,
+	name?: string,
+};
+
+/**  Result of probing the CLI. */
+export type MinimaxCliStatus = MinimaxCliStatus_Serialize | MinimaxCliStatus_Deserialize;
+
+/**  Result of probing the CLI. */
+export type MinimaxCliStatus_Deserialize = {
+	installed: boolean,
+	/**  The executable that answered, when one did. */
+	program?: string | null,
+	/**  First output line of mcode --version. */
+	version?: string | null,
+	error?: string | null,
+};
+
+/**  Result of probing the CLI. */
+export type MinimaxCliStatus_Serialize = {
+	installed: boolean,
+	/**  The executable that answered, when one did. */
+	program?: string,
+	/**  First output line of mcode --version. */
+	version?: string,
+	error?: string,
+};
+
+/**  The managed parts of config.yaml. */
+export type MinimaxConfig = MinimaxConfig_Serialize | MinimaxConfig_Deserialize;
+
+/**  Cheap status used by the GUI and TUI headers. */
+export type MinimaxConfigStatus = {
+	dataDir: string,
+	configPath: string,
+	configExists: boolean,
+	providerCount: number,
+	modelCount: number,
+	hasManagedModels: boolean,
+};
+
+/**  The managed parts of config.yaml. */
+export type MinimaxConfig_Deserialize = {
+	configPath: string,
+	configExists: boolean,
+	providers: { [key in string]: MinimaxProvider_Deserialize },
+	runtime: MinimaxRuntimeSettings_Deserialize,
+	managedModels: MinimaxManagedModel_Deserialize[],
+};
+
+/**  The managed parts of config.yaml. */
+export type MinimaxConfig_Serialize = {
+	configPath: string,
+	configExists: boolean,
+	providers: { [key in string]: MinimaxProvider_Serialize },
+	runtime: MinimaxRuntimeSettings_Serialize,
+	managedModels: MinimaxManagedModel_Serialize[],
+};
+
+/**  One install command DroidGear shows for the user to run. */
+export type MinimaxInstallCommand = {
+	id: string,
+	label: string,
+	command: string,
+};
+
+/**
+ *  One model of the MiniMax-managed provider: tree, offered read-only so a
+ *  default model can reference it as provider/model.
+ */
+export type MinimaxManagedModel = MinimaxManagedModel_Serialize | MinimaxManagedModel_Deserialize;
+
+/**
+ *  One model of the MiniMax-managed provider: tree, offered read-only so a
+ *  default model can reference it as provider/model.
+ */
+export type MinimaxManagedModel_Deserialize = {
+	providerId: string,
+	modelId: string,
+	name?: string | null,
+};
+
+/**
+ *  One model of the MiniMax-managed provider: tree, offered read-only so a
+ *  default model can reference it as provider/model.
+ */
+export type MinimaxManagedModel_Serialize = {
+	providerId: string,
+	modelId: string,
+	name?: string,
+};
+
+/**
+ *  Input/output modalities of one model. Only declare what the provider
+ *  actually accepts.
+ */
+export type MinimaxModalities = MinimaxModalities_Serialize | MinimaxModalities_Deserialize;
+
+/**
+ *  Input/output modalities of one model. Only declare what the provider
+ *  actually accepts.
+ */
+export type MinimaxModalities_Deserialize = {
+	input?: string[],
+	output?: string[],
+};
+
+/**
+ *  Input/output modalities of one model. Only declare what the provider
+ *  actually accepts.
+ */
+export type MinimaxModalities_Serialize = {
+	input?: string[],
+	output?: string[],
+};
+
+/**  One model of a custom provider, keyed in YAML by its exact model id. */
+export type MinimaxModel = MinimaxModel_Serialize | MinimaxModel_Deserialize;
+
+/**
+ *  Token limits of one model. Both values are positive token counts, never
+ *  strings such as 128K.
+ */
+export type MinimaxModelLimit = MinimaxModelLimit_Serialize | MinimaxModelLimit_Deserialize;
+
+/**
+ *  Token limits of one model. Both values are positive token counts, never
+ *  strings such as 128K.
+ */
+export type MinimaxModelLimit_Deserialize = {
+	context?: number | null,
+	output?: number | null,
+};
+
+/**
+ *  Token limits of one model. Both values are positive token counts, never
+ *  strings such as 128K.
+ */
+export type MinimaxModelLimit_Serialize = {
+	context?: number,
+	output?: number,
+};
+
+/**  One model of a custom provider, keyed in YAML by its exact model id. */
+export type MinimaxModel_Deserialize = {
+	name?: string | null,
+	enabled?: boolean | null,
+	limit?: MinimaxModelLimit_Deserialize | null,
+	modalities?: MinimaxModalities_Deserialize | null,
+	reasoning?: boolean | null,
+	thinking?: MinimaxThinking_Deserialize | null,
+	tool_call?: boolean | null,
+	headers?: { [key in string]: string } | null,
+};
+
+/**  One model of a custom provider, keyed in YAML by its exact model id. */
+export type MinimaxModel_Serialize = {
+	name?: string,
+	enabled?: boolean,
+	limit?: MinimaxModelLimit_Serialize,
+	modalities?: MinimaxModalities_Serialize,
+	reasoning?: boolean,
+	thinking?: MinimaxThinking_Serialize,
+	tool_call?: boolean,
+	headers?: { [key in string]: string },
+};
+
+/**  One entry of custom_provider. */
+export type MinimaxProvider = MinimaxProvider_Serialize | MinimaxProvider_Deserialize;
+
+/**
+ *  Connection options of a custom provider. baseURL and apiKey keep their
+ *  fixed casing; apiKey must hold the real key (environment variables are not
+ *  expanded by MiniMax Code).
+ */
+export type MinimaxProviderOptions = MinimaxProviderOptions_Serialize | MinimaxProviderOptions_Deserialize;
+
+/**
+ *  Connection options of a custom provider. baseURL and apiKey keep their
+ *  fixed casing; apiKey must hold the real key (environment variables are not
+ *  expanded by MiniMax Code).
+ */
+export type MinimaxProviderOptions_Deserialize = {
+	baseURL?: string | null,
+	apiKey?: string | null,
+	headers?: { [key in string]: string } | null,
+};
+
+/**
+ *  Connection options of a custom provider. baseURL and apiKey keep their
+ *  fixed casing; apiKey must hold the real key (environment variables are not
+ *  expanded by MiniMax Code).
+ */
+export type MinimaxProviderOptions_Serialize = {
+	baseURL?: string,
+	apiKey?: string,
+	headers?: { [key in string]: string },
+};
+
+/**  Outcome of one connectivity test. */
+export type MinimaxProviderTestResult = MinimaxProviderTestResult_Serialize | MinimaxProviderTestResult_Deserialize;
+
+/**  Outcome of one connectivity test. */
+export type MinimaxProviderTestResult_Deserialize = {
+	success: boolean,
+	providerId: string,
+	modelId: string,
+	api: string,
+	/**  Endpoint without query string or credentials. */
+	endpoint: string,
+	httpStatus?: number | null,
+	latencyMs: number,
+	responseText?: string | null,
+	/**  Whether the reply contained the requested marker. */
+	matchedPrompt: boolean,
+	/**  Whether the provider reported a truncated or incomplete answer. */
+	outputTruncated: boolean,
+	error?: string | null,
+};
+
+/**  Outcome of one connectivity test. */
+export type MinimaxProviderTestResult_Serialize = {
+	success: boolean,
+	providerId: string,
+	modelId: string,
+	api: string,
+	/**  Endpoint without query string or credentials. */
+	endpoint: string,
+	httpStatus?: number,
+	latencyMs: number,
+	responseText?: string,
+	/**  Whether the reply contained the requested marker. */
+	matchedPrompt: boolean,
+	/**  Whether the provider reported a truncated or incomplete answer. */
+	outputTruncated: boolean,
+	error?: string,
+};
+
+/**  One entry of custom_provider. */
+export type MinimaxProvider_Deserialize = {
+	name?: string | null,
+	kind?: string | null,
+	enabled?: boolean | null,
+	api?: string | null,
+	options?: MinimaxProviderOptions_Deserialize | null,
+	models?: { [key in string]: MinimaxModel_Deserialize },
+};
+
+/**  One entry of custom_provider. */
+export type MinimaxProvider_Serialize = {
+	name?: string,
+	kind?: string,
+	enabled?: boolean,
+	api?: string,
+	options?: MinimaxProviderOptions_Serialize,
+	models: { [key in string]: MinimaxModel_Serialize },
+};
+
+/**  The top-level runtime scalars DroidGear reads and writes. */
+export type MinimaxRuntimeSettings = MinimaxRuntimeSettings_Serialize | MinimaxRuntimeSettings_Deserialize;
+
+/**  The top-level runtime scalars DroidGear reads and writes. */
+export type MinimaxRuntimeSettings_Deserialize = {
+	defaultModel?: string | null,
+	defaultModelVariant?: string | null,
+	permissionMode?: string | null,
+	minimaxModelSource?: string | null,
+};
+
+/**  The top-level runtime scalars DroidGear reads and writes. */
+export type MinimaxRuntimeSettings_Serialize = {
+	defaultModel?: string,
+	defaultModelVariant?: string,
+	permissionMode?: string,
+	minimaxModelSource?: string,
+};
+
+/**  One content block of a message. */
+export type MinimaxSessionBlock = MinimaxSessionBlock_Serialize | MinimaxSessionBlock_Deserialize;
+
+/**  One content block of a message. */
+export type MinimaxSessionBlock_Deserialize = {
+	type: string,
+	text?: string | null,
+	thinking?: string | null,
+	toolName?: string | null,
+	toolCallId?: string | null,
+	/**  Compact preview of the tool arguments; never the full payload. */
+	argumentsPreview?: string | null,
+	isError?: boolean | null,
+	/**  Whether text or arguments were shortened for display. */
+	truncated: boolean,
+};
+
+/**  One content block of a message. */
+export type MinimaxSessionBlock_Serialize = {
+	type: string,
+	text?: string,
+	thinking?: string,
+	toolName?: string,
+	toolCallId?: string,
+	/**  Compact preview of the tool arguments; never the full payload. */
+	argumentsPreview?: string,
+	isError?: boolean,
+	/**  Whether text or arguments were shortened for display. */
+	truncated: boolean,
+};
+
+/**  A session with its messages. */
+export type MinimaxSessionDetail = MinimaxSessionDetail_Serialize | MinimaxSessionDetail_Deserialize;
+
+/**  A session with its messages. */
+export type MinimaxSessionDetail_Deserialize = {
+	summary: MinimaxSessionSummary,
+	messages: MinimaxSessionMessage_Deserialize[],
+};
+
+/**  A session with its messages. */
+export type MinimaxSessionDetail_Serialize = {
+	summary: MinimaxSessionSummary,
+	messages: MinimaxSessionMessage_Serialize[],
+};
+
+/**  One message of a session. */
+export type MinimaxSessionMessage = MinimaxSessionMessage_Serialize | MinimaxSessionMessage_Deserialize;
+
+/**  One message of a session. */
+export type MinimaxSessionMessage_Deserialize = {
+	id: string,
+	role: string,
+	content: MinimaxSessionBlock_Deserialize[],
+	timestamp: string,
+	toolName?: string | null,
+	toolCallId?: string | null,
+	isError?: boolean | null,
+};
+
+/**  One message of a session. */
+export type MinimaxSessionMessage_Serialize = {
+	id: string,
+	role: string,
+	content: MinimaxSessionBlock_Serialize[],
+	timestamp: string,
+	toolName?: string,
+	toolCallId?: string,
+	isError?: boolean,
+};
+
+/**  One session in the list view. */
+export type MinimaxSessionSummary = {
+	id: string,
+	title: string,
+	model: string,
+	/**  Creation time in milliseconds since the epoch. */
+	createdAt: number | null,
+	/**  Last update time in milliseconds since the epoch. */
+	modifiedAt: number | null,
+	messageCount: number,
+	tokenUsage: TokenUsage,
+	/**  Total cost reported by the provider, when the session recorded one. */
+	cost: number | null,
+	/**  Absolute session directory. */
+	path: string,
+};
+
+/**
+ *  Thinking configuration of one model. effortOptions is the selectable set;
+ *  the current session choice is never written here.
+ */
+export type MinimaxThinking = MinimaxThinking_Serialize | MinimaxThinking_Deserialize;
+
+/**
+ *  Thinking configuration of one model. effortOptions is the selectable set;
+ *  the current session choice is never written here.
+ */
+export type MinimaxThinking_Deserialize = {
+	effortOptions?: string[],
+};
+
+/**
+ *  Thinking configuration of one model. effortOptions is the selectable set;
+ *  the current session choice is never written here.
+ */
+export type MinimaxThinking_Serialize = {
+	effortOptions?: string[],
 };
 
 /**  Mission model settings for Mission mode workers */
@@ -3143,11 +3777,25 @@ export type OmpSessionDetail = OmpSessionDetail_Serialize | OmpSessionDetail_Des
 export type OmpSessionDetail_Deserialize = {
 	summary: OmpSessionSummary,
 	messages: OmpSessionMessage_Deserialize[],
+	/**
+	 *  Auxiliary calls straight from OMP's `model_usage` entries (judges,
+	 *  completion probes, auto-thinking), which never appear in the transcript
+	 *  yet are billed to the session. Same shape as Hermes', see
+	 *  [`crate::sessions::SessionUsageBreakdown`].
+	 */
+	usageBreakdown: SessionUsageBreakdown_Deserialize[],
 };
 
 export type OmpSessionDetail_Serialize = {
 	summary: OmpSessionSummary,
 	messages: OmpSessionMessage_Serialize[],
+	/**
+	 *  Auxiliary calls straight from OMP's `model_usage` entries (judges,
+	 *  completion probes, auto-thinking), which never appear in the transcript
+	 *  yet are billed to the session. Same shape as Hermes', see
+	 *  [`crate::sessions::SessionUsageBreakdown`].
+	 */
+	usageBreakdown: SessionUsageBreakdown_Serialize[],
 };
 
 export type OmpSessionMessage = OmpSessionMessage_Serialize | OmpSessionMessage_Deserialize;
@@ -4210,6 +4858,69 @@ export type SessionSummary_Serialize = {
 	inclusiveTokenUsage?: TokenUsage,
 	/**  Full path to the session files (without extension) */
 	path: string,
+};
+
+/**
+ *  One row of a session's usage breakdown.
+ * 
+ *  Some harnesses book work the transcript never shows under its own label:
+ *  Hermes splits the conversation from auxiliary calls (`approval`,
+ *  `title_generation`, `vision`, `background_review`, `compression`), OMP does
+ *  the same for judge / probe calls (`role` + `purpose`). Both map onto this
+ *  shape so the GUI and TUI can render one shared widget.
+ */
+export type SessionUsageBreakdown = SessionUsageBreakdown_Serialize | SessionUsageBreakdown_Deserialize;
+
+/**
+ *  One row of a session's usage breakdown.
+ * 
+ *  Some harnesses book work the transcript never shows under its own label:
+ *  Hermes splits the conversation from auxiliary calls (`approval`,
+ *  `title_generation`, `vision`, `background_review`, `compression`), OMP does
+ *  the same for judge / probe calls (`role` + `purpose`). Both map onto this
+ *  shape so the GUI and TUI can render one shared widget.
+ */
+export type SessionUsageBreakdown_Deserialize = {
+	/**
+	 *  Stable machine label (`""` = the conversation itself). The UI
+	 *  translates the labels it knows and otherwise shows the raw value.
+	 */
+	label: string,
+	/**  Optional human hint shown after the label (e.g. OMP's `role`). */
+	detail?: string | null,
+	model: string,
+	modelProvider: string,
+	/**  API calls attributed to this row, when the harness records it. */
+	callCount?: number | null,
+	tokenUsage: TokenUsage,
+	/**  Cost attributed to this row, when the harness records it. */
+	cost?: number | null,
+};
+
+/**
+ *  One row of a session's usage breakdown.
+ * 
+ *  Some harnesses book work the transcript never shows under its own label:
+ *  Hermes splits the conversation from auxiliary calls (`approval`,
+ *  `title_generation`, `vision`, `background_review`, `compression`), OMP does
+ *  the same for judge / probe calls (`role` + `purpose`). Both map onto this
+ *  shape so the GUI and TUI can render one shared widget.
+ */
+export type SessionUsageBreakdown_Serialize = {
+	/**
+	 *  Stable machine label (`""` = the conversation itself). The UI
+	 *  translates the labels it knows and otherwise shows the raw value.
+	 */
+	label: string,
+	/**  Optional human hint shown after the label (e.g. OMP's `role`). */
+	detail?: string,
+	model: string,
+	modelProvider: string,
+	/**  API calls attributed to this row, when the harness records it. */
+	callCount?: number,
+	tokenUsage: TokenUsage,
+	/**  Cost attributed to this row, when the harness records it. */
+	cost: number | null,
 };
 
 /**  Information about a single settings file */

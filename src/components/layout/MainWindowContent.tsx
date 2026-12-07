@@ -97,6 +97,11 @@ const HermesConfigPage = lazy(() =>
     default: m.HermesConfigPage,
   }))
 )
+const HermesSessionsPage = lazy(() =>
+  import('@/components/hermes/HermesSessionsPage').then(m => ({
+    default: m.HermesSessionsPage,
+  }))
+)
 const PiConfigPage = lazy(() =>
   import('@/components/pi/PiConfigPage').then(m => ({
     default: m.PiConfigPage,
@@ -130,6 +135,16 @@ const DshConfigPage = lazy(() =>
 const DshSessionsPage = lazy(() =>
   import('@/components/dsh/DshSessionsPage').then(m => ({
     default: m.DshSessionsPage,
+  }))
+)
+const MinimaxConfigPage = lazy(() =>
+  import('@/components/minimax/MinimaxConfigPage').then(m => ({
+    default: m.MinimaxConfigPage,
+  }))
+)
+const MinimaxSessionsPage = lazy(() =>
+  import('@/components/minimax/MinimaxSessionsPage').then(m => ({
+    default: m.MinimaxSessionsPage,
   }))
 )
 const ChannelDetail = lazy(() =>
@@ -192,6 +207,7 @@ export function MainWindowContent({
   const ompSubView = useUIStore(state => state.ompSubView)
   const copilotSubView = useUIStore(state => state.copilotSubView)
   const dshSubView = useUIStore(state => state.dshSubView)
+  const minimaxSubView = useUIStore(state => state.minimaxSubView)
   const channelsSubView = useUIStore(state => state.channelsSubView)
   const terminalActive = useTerminalActive()
   const channels = useChannelStore(state => state.channels)
@@ -263,7 +279,12 @@ export function MainWindowContent({
     }
 
     if (currentView === 'hermes') {
-      return hermesSubView === 'terminal' ? null : <HermesConfigPage />
+      return (
+        <>
+          {hermesSubView === 'model' && <HermesConfigPage />}
+          {hermesSubView === 'sessions' && <HermesSessionsPage />}
+        </>
+      )
     }
 
     if (currentView === 'pi') {
@@ -292,6 +313,12 @@ export function MainWindowContent({
       if (dshSubView === 'terminal') return null
       if (dshSubView === 'sessions') return <DshSessionsPage />
       return <DshConfigPage profile={dshSubView} />
+    }
+
+    if (currentView === 'minimax') {
+      if (minimaxSubView === 'terminal') return null
+      if (minimaxSubView === 'sessions') return <MinimaxSessionsPage />
+      return <MinimaxConfigPage />
     }
 
     if (currentView === 'openclaw') {

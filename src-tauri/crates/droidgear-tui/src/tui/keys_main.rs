@@ -51,6 +51,7 @@ pub(super) fn handle_key(app: &mut app::App, code: KeyCode) -> Option<Action> {
         app::Screen::Hermes => handle_hermes_key(app, code),
         app::Screen::HermesProfile => handle_hermes_profile_key(app, code),
         app::Screen::HermesProvider => handle_hermes_provider_key(app, code),
+        app::Screen::HermesSessions => handle_hermes_sessions_key(app, code),
         app::Screen::Sessions => handle_sessions_key(app, code),
         app::Screen::Specs => handle_specs_key(app, code),
         app::Screen::Channels => handle_channels_key(app, code),
@@ -60,6 +61,12 @@ pub(super) fn handle_key(app: &mut app::App, code: KeyCode) -> Option<Action> {
         app::Screen::CodexAuth => keys_codex_auth::handle_codex_auth_key(app, code),
         app::Screen::CodexSessions => handle_codex_sessions_key(app, code),
         app::Screen::Copilot => handle_copilot_key(app, code),
+        app::Screen::Minimax => handle_minimax_key(app, code),
+        app::Screen::MinimaxProvider => handle_minimax_provider_key(app, code),
+        app::Screen::MinimaxModel => handle_minimax_model_key(app, code),
+        app::Screen::MinimaxRuntime => handle_minimax_runtime_key(app, code),
+        app::Screen::MinimaxSessions => handle_minimax_sessions_key(app, code),
+        app::Screen::MinimaxCli => handle_minimax_cli_key(app, code),
     }
 }
 
