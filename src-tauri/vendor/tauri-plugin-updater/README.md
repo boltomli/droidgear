@@ -30,7 +30,9 @@ audit gate and costs two lines.
 
 ## What changed
 
-Only `Cargo.toml` (and `Cargo.toml.orig` for provenance):
+Two independent patches.
+
+### 1. `zip` 4 → 9 (advisory fix), `Cargo.toml` + `Cargo.toml.orig`
 
 ```diff
  [target.'cfg(target_os = "windows")'.dependencies.zip]
@@ -44,12 +46,38 @@ Only `Cargo.toml` (and `Cargo.toml.orig` for provenance):
 `deflate-flate2-zlib-rs` keeps deflate-compressed bundles readable with a pure
 Rust backend (the crate defaults are disabled upstream).
 
-Everything under `src/`, `permissions/`, `build.rs` and `api-iife.js` is
-byte-identical to the published crate.
+### 2. rustls crypto provider: ring → aws-lc-rs
+
+`rustls 0.23.48` deprecated `rustls::crypto::ring::default_provider()`
+("no support for post-quantum algorithms"), which made the whole build emit a
+`#[warn(deprecated)]` on `src/updater.rs:583`. Upstream still pins the `ring`
+provider.
+
+```diff
+ # Cargo.toml / Cargo.toml.orig
+-rustls = { version = "0.23", default-features = false, features = ["ring"], ... }
++rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"], ... }
+```
+
+```diff
+ # src/updater.rs (check_for_update)
+-let _ = rustls::crypto::ring::default_provider().install_default();
++let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+```
+
+No extra build cost: reqwest's `default-tls` (`aws-lc-rs`) already compiles
+`aws-lc-rs` for the rest of the app, so this only makes the updater install the
+*same* process-wide provider instead of a second one. Without this the updater's
+ring provider would win the one-time `install_default()` race and downgrade every
+other HTTPS client in the process.
+
+`src/` is otherwise byte-identical to the published crate (only the three lines
+above differ).
 
 ## How to remove
 
-Once a published `tauri-plugin-updater` depends on `zip >= 9`:
+Once a published `tauri-plugin-updater` depends on `zip >= 9` **and** no longer
+installs the deprecated `ring` provider:
 
 1. delete this directory,
 2. delete the `[patch.crates-io]` block in `src-tauri/Cargo.toml`,

@@ -46,7 +46,7 @@ reqwest = { version = "0.13", default-features = false, features = [
   "stream",
 ] }
 rustls = { version = "0.23", default-features = false, features = [
-  "ring",
+  "aws_lc_rs",
 ], optional = true }
 url = { workspace = true }
 http = "1"
