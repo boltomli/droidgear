@@ -19,6 +19,8 @@ import { logger } from '@/lib/logger'
 import { type PendingUpdate, useUIStore } from '@/store/ui-store'
 
 const RELEASES_BASE_URL = 'https://github.com/Sunshow/droidgear/releases/tag/'
+const RELEASES_ORIGIN = 'https://github.com'
+const RELEASES_PATH_PREFIX = '/Sunshow/droidgear/'
 export const UPDATE_NOTIFICATION_TOAST_ID = 'update-available'
 export const UPDATE_NOTIFICATION_SNOOZE_MS = 24 * 60 * 60 * 1000
 
@@ -80,6 +82,35 @@ export function buildReleaseUrl(version: string): string {
   return `${RELEASES_BASE_URL}v${normalizeVersion(version)}`
 }
 
+/**
+ * A release page is the only URL the app opens on the user's behalf. Update
+ * metadata comes over the network, so anything that is not this repository's
+ * page on github.com falls back to the canonical URL for that version instead
+ * of being opened.
+ */
+export function sanitizeReleaseUrl(
+  releaseUrl: string | undefined,
+  version: string
+): string {
+  if (!releaseUrl) {
+    return buildReleaseUrl(version)
+  }
+
+  try {
+    const url = new URL(releaseUrl)
+    if (
+      url.origin === RELEASES_ORIGIN &&
+      url.pathname.startsWith(RELEASES_PATH_PREFIX)
+    ) {
+      return url.toString()
+    }
+  } catch {
+    // Not a URL: fall through to the canonical page.
+  }
+
+  return buildReleaseUrl(version)
+}
+
 export function clearCachedUpdate(): void {
   cachedManagedUpdate = null
   cachedPortableUpdate = null
@@ -138,7 +169,10 @@ function createPendingPortableUpdate(
     version: normalizeVersion(portableUpdate.version),
     body: portableUpdate.body ?? undefined,
     channel: 'portable',
-    releaseUrl: portableUpdate.releaseUrl,
+    releaseUrl: sanitizeReleaseUrl(
+      portableUpdate.releaseUrl,
+      portableUpdate.version
+    ),
   }
 }
 
@@ -205,11 +239,16 @@ export async function hydratePendingUpdate(
   return refreshedUpdate
 }
 
-async function openReleasePage(releaseUrl: string): Promise<void> {
+async function openReleasePage(
+  releaseUrl: string,
+  version: string
+): Promise<void> {
+  const safeUrl = sanitizeReleaseUrl(releaseUrl, version)
+
   try {
-    await openUrl(releaseUrl)
+    await openUrl(safeUrl)
   } catch (error) {
-    logger.error('Failed to open release page', { releaseUrl, error })
+    logger.error('Failed to open release page', { releaseUrl: safeUrl, error })
   }
 }
 
@@ -403,7 +442,7 @@ export function showUpdateNotification(
         installLabel: t('update.installNow'),
         laterLabel: t('update.later'),
         onOpenRelease: () => {
-          void openReleasePage(pendingUpdate.releaseUrl)
+          void openReleasePage(pendingUpdate.releaseUrl, pendingUpdate.version)
         },
         onInstallNow: () => {
           void downloadAndInstallUpdate()

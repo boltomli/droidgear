@@ -3,16 +3,16 @@
 use std::str::FromStr;
 
 #[cfg(any(target_os = "windows", test))]
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
+#[cfg(any(target_os = "windows", test))]
 use std::path::{Path, PathBuf};
 
-#[cfg(target_os = "windows")]
 use base64::{engine::general_purpose::STANDARD, Engine};
-#[cfg(target_os = "windows")]
 use minisign_verify::{PublicKey, Signature};
-use reqwest::{Client, StatusCode};
+use reqwest::redirect::Policy;
+use reqwest::{Client, StatusCode, Url};
 use semver::Version;
 use serde::{Deserialize, Serialize};
-#[cfg(target_os = "windows")]
 use sha2::{Digest, Sha256};
 use specta::Type;
 use tauri::AppHandle;
@@ -21,7 +21,24 @@ use tauri::Manager;
 
 const PORTABLE_MANIFEST_URL: &str =
     "https://github.com/Sunshow/droidgear/releases/latest/download/latest-portable.json";
+const PORTABLE_MANIFEST_SIGNATURE_URL: &str =
+    "https://github.com/Sunshow/droidgear/releases/latest/download/latest-portable.json.sig";
 const RELEASES_TAG_URL: &str = "https://github.com/Sunshow/droidgear/releases/tag/";
+const RELEASES_REPOSITORY_PATH: &str = "/Sunshow/droidgear/";
+/// Hosts an update document or artifact may come from. GitHub serves release
+/// downloads itself and redirects to these asset hosts.
+const UPDATE_HOSTS: &[&str] = &[
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+];
+/// A portable build is ~40 MB; the cap only has to stop a hostile response
+/// from exhausting memory, so it is deliberately generous.
+const MAX_PORTABLE_UPDATE_BYTES: u64 = 512 * 1024 * 1024;
+const MAX_PORTABLE_MANIFEST_BYTES: u64 = 1024 * 1024;
+const MAX_UPDATE_REDIRECTS: usize = 3;
+/// Attempts to create a file name that no other process holds.
+const MAX_UPDATE_FILE_ATTEMPTS: u32 = 8;
 #[cfg(any(target_os = "windows", test))]
 const PORTABLE_WINDOWS_FILENAME: &str = "droidgear_windows_x64.exe";
 #[cfg(target_os = "windows")]
@@ -89,10 +106,7 @@ impl PortableUpdateManifest {
             url: self.url,
             signature: self.signature,
             sha256: self.sha256,
-            release_url: self
-                .release_url
-                .filter(|url| !url.trim().is_empty())
-                .unwrap_or_else(|| release_url_for_version(&version)),
+            release_url: sanitize_release_url(self.release_url.as_deref(), &version),
         }
     }
 }
@@ -144,54 +158,286 @@ pub async fn install_portable_update(
             return Err("No newer portable update is available".to_string());
         }
 
-        let bytes = download_update_bytes(&update.url).await?;
-        verify_update_hash(&bytes, &update.sha256)?;
-        verify_update_signature(&bytes, &update.signature)?;
+        // The renderer's copy of the metadata is not trusted: re-read the signed
+        // manifest and install what it names, so the version, URL and hashes the
+        // user was shown cannot be swapped between the check and the install.
+        let manifest = fetch_portable_manifest()
+            .await?
+            .ok_or_else(|| "The portable update manifest is no longer available".to_string())?;
 
-        let temp_path = std::env::temp_dir().join("droidgear-portable-update.exe");
-        std::fs::write(&temp_path, &bytes)
-            .map_err(|e| format!("Failed to write downloaded update: {e}"))?;
+        if normalize_version(&manifest.version) != normalize_version(&update.version) {
+            return Err(
+                "The available portable update changed; check for updates again".to_string(),
+            );
+        }
 
-        self_replace::self_replace(&temp_path)
-            .map_err(|e| format!("Failed to replace executable: {e}"))?;
+        if !is_newer_version(env!("CARGO_PKG_VERSION"), &manifest.version)? {
+            return Err("No newer portable update is available".to_string());
+        }
 
-        let _ = std::fs::remove_file(&temp_path);
+        let bytes = download_update_bytes(&manifest.url).await?;
+        let (install_path, written) = write_exclusive_update_file(&update_scratch_dir(), &bytes)?;
+
+        // Verify the bytes that are on disk now, not the bytes that were in
+        // memory before the write: the file that gets replaced is the file that
+        // was verified.
+        if let Err(error) = verify_update_hash(&written, &manifest.sha256)
+            .and_then(|()| verify_update_signature(&written, &manifest.signature))
+        {
+            let _ = std::fs::remove_file(&install_path);
+            return Err(error);
+        }
+
+        if let Err(error) = self_replace::self_replace(&install_path) {
+            let _ = std::fs::remove_file(&install_path);
+            return Err(format!("Failed to replace executable: {error}"));
+        }
+
+        let _ = std::fs::remove_file(&install_path);
 
         app.restart();
     }
 }
 
+/// Whether this client refuses to install from a manifest that is not signed.
+///
+/// Whether a release publishes `latest-portable.json.sig` is the release
+/// owner's decision, not this client's: an unsigned manifest is accepted, but
+/// its fields then rest on the HTTPS host allow-list alone. A signature is
+/// always verified when the release publishes one, so signing can be adopted
+/// upstream without another client change.
+const REQUIRE_SIGNED_PORTABLE_MANIFEST: bool = false;
+
+/// The update documents are signed with the same key as the artifact, so the
+/// version, the artifact URL and the hashes all come from a verified document
+/// when the release publishes `latest-portable.json.sig`.
 async fn fetch_portable_manifest() -> Result<Option<PortableUpdateManifest>, String> {
-    let client = Client::builder()
-        .user_agent(UPDATER_USER_AGENT)
-        .build()
-        .map_err(|e| format!("Failed to build update client: {e}"))?;
+    let manifest_bytes = match fetch_update_document(
+        PORTABLE_MANIFEST_URL,
+        MAX_PORTABLE_MANIFEST_BYTES,
+        StatusCode::NO_CONTENT,
+    )
+    .await?
+    {
+        Some(bytes) => bytes,
+        None => return Ok(None),
+    };
+
+    let signature_bytes = fetch_update_document(
+        PORTABLE_MANIFEST_SIGNATURE_URL,
+        MAX_PORTABLE_MANIFEST_BYTES,
+        StatusCode::NO_CONTENT,
+    )
+    .await?;
+
+    let signature = signature_bytes
+        .map(|bytes| {
+            String::from_utf8(bytes)
+                .map(|text| text.trim().to_string())
+                .map_err(|e| format!("Portable update manifest signature is not valid UTF-8: {e}"))
+        })
+        .transpose()?;
+
+    let signature = check_manifest_signature_policy(signature, REQUIRE_SIGNED_PORTABLE_MANIFEST)?;
+
+    parse_manifest_with_optional_signature(&manifest_bytes, signature.as_deref()).map(Some)
+}
+
+/// Applies the signing policy: a signature is required only when the release
+/// owner has turned that requirement on.
+fn check_manifest_signature_policy(
+    signature: Option<String>,
+    required: bool,
+) -> Result<Option<String>, String> {
+    match signature {
+        Some(signature) if !signature.is_empty() => Ok(Some(signature)),
+        _ if required => Err(
+            "The published portable update manifest is not signed; refusing to install".to_string(),
+        ),
+        _ => {
+            log::warn!(
+                "Portable update manifest is not signed; its integrity rests on the GitHub host allow-list"
+            );
+            Ok(None)
+        }
+    }
+}
+
+fn parse_manifest_with_optional_signature(
+    manifest_bytes: &[u8],
+    signature: Option<&str>,
+) -> Result<PortableUpdateManifest, String> {
+    if let Some(signature) = signature {
+        verify_update_signature(manifest_bytes, signature)?;
+    }
+
+    parse_portable_manifest(manifest_bytes)
+}
+
+/// Parses and range-checks a manifest document (signature checked separately).
+fn parse_portable_manifest(manifest_bytes: &[u8]) -> Result<PortableUpdateManifest, String> {
+    let manifest: PortableUpdateManifest = serde_json::from_slice(manifest_bytes)
+        .map_err(|e| format!("Failed to parse portable update manifest: {e}"))?;
+
+    validate_update_url(&manifest.url)?;
+    validate_sha256(&manifest.sha256)?;
+
+    if normalize_version(&manifest.version).is_empty() {
+        return Err("Portable update manifest has no version".to_string());
+    }
+
+    Ok(manifest)
+}
+
+/// Fetches one document from an allow-listed host, capped in size.
+///
+/// `missing_status` is returned as `None` so a release without a manifest is not
+/// an error.
+async fn fetch_update_document(
+    url: &str,
+    max_bytes: u64,
+    missing_status: StatusCode,
+) -> Result<Option<Vec<u8>>, String> {
+    let client = update_client()?;
+    let url = validate_update_url(url)?;
 
     let response = client
-        .get(PORTABLE_MANIFEST_URL)
+        .get(url)
         .send()
         .await
-        .map_err(|e| format!("Failed to fetch portable update manifest: {e}"))?;
+        .map_err(|e| format!("Failed to fetch update document: {e}"))?;
 
     match response.status() {
-        StatusCode::NO_CONTENT | StatusCode::NOT_FOUND => Ok(None),
-        status if status.is_success() => response
-            .json::<PortableUpdateManifest>()
-            .await
-            .map(Some)
-            .map_err(|e| format!("Failed to parse portable update manifest: {e}")),
+        status if status == missing_status || status == StatusCode::NOT_FOUND => Ok(None),
+        status if status.is_success() => read_capped_body(response, max_bytes).await.map(Some),
         status => Err(format!(
-            "Portable update manifest request failed with status {status}"
+            "Update document request failed with status {status}"
         )),
     }
 }
 
-#[cfg(target_os = "windows")]
-async fn download_update_bytes(url: &str) -> Result<Vec<u8>, String> {
-    let client = Client::builder()
+/// A client that refuses a redirect to a host outside the allow-list, so a
+/// hijacked or hostile response cannot move the download to another origin.
+fn update_client() -> Result<Client, String> {
+    Client::builder()
         .user_agent(UPDATER_USER_AGENT)
+        .redirect(Policy::custom(|attempt| {
+            if attempt.previous().len() >= MAX_UPDATE_REDIRECTS {
+                return attempt.stop();
+            }
+
+            match validate_update_url(attempt.url().as_str()) {
+                Ok(_) => attempt.follow(),
+                Err(_) => attempt.stop(),
+            }
+        }))
         .build()
-        .map_err(|e| format!("Failed to build download client: {e}"))?;
+        .map_err(|e| format!("Failed to build update client: {e}"))
+}
+
+/// Reads a body into memory, refusing anything above `max_bytes`.
+async fn read_capped_body(
+    mut response: reqwest::Response,
+    max_bytes: u64,
+) -> Result<Vec<u8>, String> {
+    if let Some(length) = response.content_length() {
+        if length > max_bytes {
+            return Err(format!(
+                "Update document exceeds the {max_bytes} byte limit"
+            ));
+        }
+    }
+
+    let mut buffer: Vec<u8> = Vec::new();
+
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|e| format!("Failed to read update document: {e}"))?
+    {
+        if buffer.len() as u64 + chunk.len() as u64 > max_bytes {
+            return Err(format!(
+                "Update document exceeds the {max_bytes} byte limit"
+            ));
+        }
+
+        buffer.extend_from_slice(&chunk);
+    }
+
+    Ok(buffer)
+}
+
+/// The only hosts an update document or artifact may be fetched from: `https`
+/// on GitHub, never a caller-chosen origin.
+fn validate_update_url(raw: &str) -> Result<Url, String> {
+    let url = Url::parse(raw.trim()).map_err(|e| format!("Invalid update URL: {e}"))?;
+
+    if url.scheme() != "https" {
+        return Err(format!("Update URL must use https, got {}", url.scheme()));
+    }
+
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("Update URL must not carry credentials".to_string());
+    }
+
+    let host = url
+        .host_str()
+        .ok_or_else(|| "Update URL has no host".to_string())?;
+
+    if !UPDATE_HOSTS
+        .iter()
+        .any(|allowed| allowed.eq_ignore_ascii_case(host))
+    {
+        return Err(format!("Update URL host {host} is not allowed"));
+    }
+
+    Ok(url)
+}
+
+fn validate_sha256(value: &str) -> Result<(), String> {
+    let trimmed = value.trim();
+
+    if trimmed.len() != 64 || !trimmed.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("Portable update manifest has an invalid sha256".to_string());
+    }
+
+    Ok(())
+}
+
+/// A release page is the only URL the renderer may open: anything else falls
+/// back to the canonical page of this version.
+fn sanitize_release_url(candidate: Option<&str>, version: &str) -> String {
+    let canonical = release_url_for_version(version);
+
+    let Some(candidate) = candidate else {
+        return canonical;
+    };
+
+    let Ok(url) = Url::parse(candidate.trim()) else {
+        return canonical;
+    };
+
+    let host_ok = url
+        .host_str()
+        .is_some_and(|host| host.eq_ignore_ascii_case("github.com"));
+    let path_ok = url.path().starts_with(RELEASES_REPOSITORY_PATH);
+
+    if url.scheme() == "https" && host_ok && path_ok {
+        url.to_string()
+    } else {
+        canonical
+    }
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn update_scratch_dir() -> PathBuf {
+    std::env::temp_dir().join("droidgear-updates")
+}
+
+#[cfg(any(target_os = "windows", test))]
+async fn download_update_bytes(url: &str) -> Result<Vec<u8>, String> {
+    let client = update_client()?;
+    let url = validate_update_url(url)?;
 
     let response = client
         .get(url)
@@ -206,14 +452,83 @@ async fn download_update_bytes(url: &str) -> Result<Vec<u8>, String> {
         ));
     }
 
-    response
-        .bytes()
-        .await
-        .map(|bytes| bytes.to_vec())
-        .map_err(|e| format!("Failed to read portable update bytes: {e}"))
+    read_capped_body(response, MAX_PORTABLE_UPDATE_BYTES).await
 }
 
-#[cfg(target_os = "windows")]
+/// Writes the update to a file this process created, never to a name another
+/// process could have prepared, and returns the bytes read back from it.
+///
+/// The bytes are read back through the same handle that wrote them, so the
+/// caller verifies exactly what is on disk before it replaces the executable.
+#[cfg(any(target_os = "windows", test))]
+fn write_exclusive_update_file(dir: &Path, bytes: &[u8]) -> Result<(PathBuf, Vec<u8>), String> {
+    std::fs::create_dir_all(dir)
+        .map_err(|e| format!("Failed to create the update directory: {e}"))?;
+
+    let mut last_error = String::new();
+
+    for attempt in 0..MAX_UPDATE_FILE_ATTEMPTS {
+        let path = dir.join(update_file_name(attempt));
+
+        let mut file = match std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                last_error = error.to_string();
+                continue;
+            }
+            Err(error) => {
+                return Err(format!("Failed to create the update file: {error}"));
+            }
+        };
+
+        if let Err(error) = file.write_all(bytes).and_then(|()| file.sync_all()) {
+            let _ = std::fs::remove_file(&path);
+            return Err(format!("Failed to write downloaded update: {error}"));
+        }
+
+        let read_back = (|| -> std::io::Result<Vec<u8>> {
+            file.seek(SeekFrom::Start(0))?;
+            let mut written = Vec::with_capacity(bytes.len());
+            file.read_to_end(&mut written)?;
+            Ok(written)
+        })();
+
+        match read_back {
+            Ok(written) if written == bytes => return Ok((path, written)),
+            Ok(_) => {
+                let _ = std::fs::remove_file(&path);
+                return Err("Failed to write downloaded update: file content changed".to_string());
+            }
+            Err(error) => {
+                let _ = std::fs::remove_file(&path);
+                return Err(format!("Failed to read back downloaded update: {error}"));
+            }
+        }
+    }
+
+    Err(format!(
+        "Failed to create a unique update file after {MAX_UPDATE_FILE_ATTEMPTS} attempts: {last_error}"
+    ))
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn update_file_name(attempt: u32) -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
+
+    format!(
+        "droidgear-portable-update-{}-{nanos}-{attempt}.exe",
+        std::process::id()
+    )
+}
+
 fn verify_update_hash(bytes: &[u8], expected_sha256: &str) -> Result<(), String> {
     let actual_sha256 = format!("{:x}", Sha256::digest(bytes));
 
@@ -224,7 +539,6 @@ fn verify_update_hash(bytes: &[u8], expected_sha256: &str) -> Result<(), String>
     Ok(())
 }
 
-#[cfg(target_os = "windows")]
 fn verify_update_signature(bytes: &[u8], signature: &str) -> Result<(), String> {
     let public_key = updater_public_key()?;
     let decoded_public_key = base64_to_string(&public_key)?;
@@ -242,7 +556,6 @@ fn verify_update_signature(bytes: &[u8], signature: &str) -> Result<(), String> 
     Ok(())
 }
 
-#[cfg(target_os = "windows")]
 fn updater_public_key() -> Result<String, String> {
     let config = include_str!("../../tauri.conf.json");
     let json = serde_json::from_str::<serde_json::Value>(config)
@@ -256,7 +569,6 @@ fn updater_public_key() -> Result<String, String> {
         .ok_or_else(|| "Updater public key missing from Tauri config".to_string())
 }
 
-#[cfg(target_os = "windows")]
 fn base64_to_string(value: &str) -> Result<String, String> {
     let decoded = STANDARD
         .decode(value)
@@ -498,5 +810,162 @@ mod tests {
             release_url_for_version("v0.5.4"),
             "https://github.com/Sunshow/droidgear/releases/tag/v0.5.4"
         );
+    }
+
+    #[test]
+    fn accepts_the_update_urls_github_serves() {
+        for url in [
+            "https://github.com/Sunshow/droidgear/releases/download/v1.4.5/droidgear_windows_x64.exe",
+            "https://github.com/Sunshow/droidgear/releases/latest/download/latest-portable.json",
+            "https://objects.githubusercontent.com/github-production-release-asset/123?X-Amz-Signature=abc",
+            "https://release-assets.githubusercontent.com/x/y.exe",
+        ] {
+            assert!(validate_update_url(url).is_ok(), "{url} should be accepted");
+        }
+    }
+
+    #[test]
+    fn rejects_update_urls_outside_the_allow_list() {
+        for url in [
+            "http://github.com/Sunshow/droidgear/releases/download/v1.4.5/x.exe",
+            "https://evil.example/droidgear.exe",
+            "https://github.com.evil.example/Sunshow/droidgear/releases/download/x.exe",
+            "https://evil.example/github.com/Sunshow/droidgear/x.exe",
+            "https://user:pass@github.com/Sunshow/droidgear/releases/download/x.exe",
+            "file:///C:/Windows/System32/calc.exe",
+            "not a url",
+        ] {
+            assert!(
+                validate_update_url(url).is_err(),
+                "{url} should be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn sanitizes_release_url_to_this_repository() {
+        assert_eq!(
+            sanitize_release_url(
+                Some("https://github.com/Sunshow/droidgear/releases/tag/v1.4.5"),
+                "1.4.5"
+            ),
+            "https://github.com/Sunshow/droidgear/releases/tag/v1.4.5"
+        );
+
+        for candidate in [
+            Some("https://evil.example/releases/tag/v1.4.5"),
+            Some("http://github.com/Sunshow/droidgear/releases/tag/v1.4.5"),
+            Some("https://github.com/other/repo/releases/tag/v1.4.5"),
+            Some("javascript:alert(1)"),
+            None,
+        ] {
+            assert_eq!(
+                sanitize_release_url(candidate, "1.4.5"),
+                "https://github.com/Sunshow/droidgear/releases/tag/v1.4.5",
+                "{candidate:?} should fall back to the canonical page"
+            );
+        }
+    }
+
+    fn sample_manifest(url: &str, sha256: &str) -> Vec<u8> {
+        format!(r#"{{"version":"9.9.9","url":"{url}","signature":"sig","sha256":"{sha256}"}}"#)
+            .into_bytes()
+    }
+
+    #[test]
+    fn a_manifest_signature_is_verified_when_the_release_publishes_one() {
+        let error = parse_manifest_with_optional_signature(b"{}", Some("not-base64!"))
+            .expect_err("an unusable signature must not be ignored");
+
+        assert!(
+            error.contains("base64"),
+            "unexpected error message: {error}"
+        );
+    }
+
+    #[test]
+    fn an_unsigned_manifest_is_accepted_unless_the_owner_requires_a_signature() {
+        // The release owner decides whether a release publishes a signature.
+        assert_eq!(
+            check_manifest_signature_policy(None, false).expect("optional"),
+            None
+        );
+        assert_eq!(
+            check_manifest_signature_policy(None, true).expect_err("required"),
+            "The published portable update manifest is not signed; refusing to install"
+        );
+
+        // An empty file is the same as no signature at all.
+        assert_eq!(
+            check_manifest_signature_policy(Some(String::new()), false).expect("optional"),
+            None
+        );
+        assert!(check_manifest_signature_policy(Some(String::new()), true).is_err());
+
+        // A present signature is always passed on for verification.
+        assert_eq!(
+            check_manifest_signature_policy(Some("sig".to_string()), false).expect("present"),
+            Some("sig".to_string())
+        );
+    }
+
+    #[test]
+    fn accepts_an_unsigned_manifest_from_the_allowed_host() {
+        let url = "https://github.com/Sunshow/droidgear/releases/download/v9.9.9/droidgear_windows_x64.exe";
+        let manifest =
+            parse_manifest_with_optional_signature(&sample_manifest(url, &"a".repeat(64)), None)
+                .expect("an unsigned manifest is parsed");
+
+        assert_eq!(manifest.version, "9.9.9");
+        assert_eq!(manifest.url, url);
+    }
+
+    #[test]
+    fn rejects_a_manifest_that_names_another_host_or_a_bad_hash() {
+        let foreign = sample_manifest("https://evil.example/x.exe", &"a".repeat(64));
+        assert!(parse_portable_manifest(&foreign).is_err());
+
+        let bad_hash = sample_manifest(
+            "https://github.com/Sunshow/droidgear/releases/download/v9.9.9/x.exe",
+            "deadbeef",
+        );
+        assert!(parse_portable_manifest(&bad_hash).is_err());
+
+        let no_version = br#"{"version":"","url":"https://github.com/Sunshow/droidgear/releases/download/v9.9.9/x.exe","signature":"sig","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#;
+        assert!(parse_portable_manifest(no_version).is_err());
+    }
+
+    #[test]
+    fn rejects_a_manifest_with_an_invalid_sha256() {
+        assert!(validate_sha256(&"a".repeat(64)).is_ok());
+        assert!(validate_sha256("").is_err());
+        assert!(validate_sha256(&"a".repeat(63)).is_err());
+        assert!(validate_sha256(&"z".repeat(64)).is_err());
+    }
+
+    #[test]
+    fn writes_a_unique_update_file_and_reads_it_back() {
+        let dir = std::env::temp_dir().join(format!(
+            "droidgear-update-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+
+        let bytes = b"portable update payload".to_vec();
+        let (first_path, first_bytes) =
+            write_exclusive_update_file(&dir, &bytes).expect("first write");
+        let (second_path, second_bytes) =
+            write_exclusive_update_file(&dir, &bytes).expect("second write");
+
+        assert_ne!(first_path, second_path, "each install gets its own file");
+        assert_eq!(first_bytes, bytes);
+        assert_eq!(second_bytes, bytes);
+        assert_eq!(std::fs::read(&first_path).expect("read back"), bytes);
+        assert!(first_path.starts_with(&dir));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

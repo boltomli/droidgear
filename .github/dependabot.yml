@@ -1,0 +1,24 @@
+# Keep the commit-pinned actions in .github/workflows current.
+#
+# The workflows pin every `uses:` by commit SHA (a mutable tag would let the
+# upstream owner of an action run code in the release job that holds the signing
+# key). A pinned SHA only moves through this updater, so this file is part of
+# the fix, not a convenience: without it the pins silently rot.
+#
+# Deliberately actions only, one grouped pull request at most:
+#   - `cargo audit` already runs in CI, and every crate bump is a Rust review.
+#   - `npm audit fix` runs before a commit (AGENTS.md) and the lockfile pins the
+#     tree, so npm version PRs would be noise.
+# Add a `cargo` or `npm` entry here only if the owners want that flow.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']

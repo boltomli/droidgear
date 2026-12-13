@@ -55,6 +55,13 @@ Technical documentation for building and extending this app. These docs describe
 | [Logging](./logging.md)                               | Rust and TypeScript logging                             |
 | [Writing Docs](./writing-docs.md)                     | Guide for creating and maintaining these docs           |
 
+## Security
+
+| Document                                          | Description                                                                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [Security Audit Fixes](./security-audit-fixes.md) | Invariants for credentials, outbound fetches, paths and secrets, with the prioritized fix plan of the 2026-12 audit |
+| [Owner Facts](./security-audit-owner-facts.md)    | The 53 facts the audit could not read itself: one owner decision per row                                            |
+
 ## Release & Distribution
 
 | Document                  | Description                            |

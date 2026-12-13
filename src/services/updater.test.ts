@@ -28,6 +28,7 @@ import {
   downloadAndInstallUpdate,
   dismissUpdateNotification,
   isUpdateNotificationSnoozed,
+  sanitizeReleaseUrl,
   showUpdateNotification,
   UPDATE_NOTIFICATION_SNOOZE_MS,
   UPDATE_NOTIFICATION_TOAST_ID,
@@ -267,5 +268,32 @@ describe('updater service', () => {
     expect(isUpdateNotificationSnoozed(update)).toBe(false)
 
     vi.useRealTimers()
+  })
+})
+
+describe('sanitizeReleaseUrl', () => {
+  const canonical = 'https://github.com/Sunshow/droidgear/releases/tag/v0.5.4'
+
+  it('keeps this repository release page', () => {
+    expect(
+      sanitizeReleaseUrl(
+        'https://github.com/Sunshow/droidgear/releases/tag/v0.5.4',
+        '0.5.4'
+      )
+    ).toBe(canonical)
+  })
+
+  it('falls back to the canonical page for anything else', () => {
+    for (const releaseUrl of [
+      undefined,
+      '',
+      'not a url',
+      'javascript:alert(1)',
+      'http://github.com/Sunshow/droidgear/releases/tag/v0.5.4',
+      'https://evil.example/Sunshow/droidgear/releases/tag/v0.5.4',
+      'https://github.com/other/repo/releases/tag/v0.5.4',
+    ]) {
+      expect(sanitizeReleaseUrl(releaseUrl, 'v0.5.4')).toBe(canonical)
+    }
   })
 })
