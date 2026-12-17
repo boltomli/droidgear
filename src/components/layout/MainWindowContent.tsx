@@ -147,6 +147,21 @@ const MinimaxSessionsPage = lazy(() =>
     default: m.MinimaxSessionsPage,
   }))
 )
+const AntigravityConfigPage = lazy(() =>
+  import('@/components/antigravity/AntigravityConfigPage').then(m => ({
+    default: m.AntigravityConfigPage,
+  }))
+)
+const AntigravityMcpPage = lazy(() =>
+  import('@/components/antigravity/AntigravityMcpPage').then(m => ({
+    default: m.AntigravityMcpPage,
+  }))
+)
+const AntigravitySessionsPage = lazy(() =>
+  import('@/components/antigravity/AntigravitySessionsPage').then(m => ({
+    default: m.AntigravitySessionsPage,
+  }))
+)
 const ChannelDetail = lazy(() =>
   import('@/components/channels/ChannelDetail').then(m => ({
     default: m.ChannelDetail,
@@ -160,6 +175,11 @@ const VideoPlaygroundPage = lazy(() =>
 const ImagePlaygroundPage = lazy(() =>
   import('@/components/playground/image/ImagePlaygroundPage').then(m => ({
     default: m.ImagePlaygroundPage,
+  }))
+)
+const ChatPlaygroundPage = lazy(() =>
+  import('@/components/playground/chat/ChatPlaygroundPage').then(m => ({
+    default: m.ChatPlaygroundPage,
   }))
 )
 const ExportTemplatesPage = lazy(() =>
@@ -208,6 +228,7 @@ export function MainWindowContent({
   const copilotSubView = useUIStore(state => state.copilotSubView)
   const dshSubView = useUIStore(state => state.dshSubView)
   const minimaxSubView = useUIStore(state => state.minimaxSubView)
+  const antigravitySubView = useUIStore(state => state.antigravitySubView)
   const channelsSubView = useUIStore(state => state.channelsSubView)
   const terminalActive = useTerminalActive()
   const channels = useChannelStore(state => state.channels)
@@ -321,6 +342,13 @@ export function MainWindowContent({
       return <MinimaxConfigPage />
     }
 
+    if (currentView === 'antigravity') {
+      if (antigravitySubView === 'terminal') return null
+      if (antigravitySubView === 'mcp') return <AntigravityMcpPage />
+      if (antigravitySubView === 'sessions') return <AntigravitySessionsPage />
+      return <AntigravityConfigPage />
+    }
+
     if (currentView === 'openclaw') {
       return (
         <>
@@ -332,11 +360,9 @@ export function MainWindowContent({
     }
 
     if (currentView === 'playground') {
-      return playgroundSubView === 'image' ? (
-        <ImagePlaygroundPage />
-      ) : (
-        <VideoPlaygroundPage />
-      )
+      if (playgroundSubView === 'image') return <ImagePlaygroundPage />
+      if (playgroundSubView === 'chat') return <ChatPlaygroundPage />
+      return <VideoPlaygroundPage />
     }
 
     // Channels view

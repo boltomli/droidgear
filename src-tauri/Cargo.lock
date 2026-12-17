@@ -1315,7 +1315,7 @@ dependencies = [
 
 [[package]]
 name = "droidgear"
-version = "1.4.4"
+version = "1.5.1"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -1353,6 +1353,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tauri-runtime-wry",
  "tauri-specta",
+ "tokio",
  "toml 1.2.3+spec-1.1.0",
 ]
 
@@ -6562,7 +6563,19 @@ dependencies = [
  "mio",
  "pin-project-lite",
  "socket2",
+ "tokio-macros",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

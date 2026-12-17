@@ -35,6 +35,7 @@ pub(super) fn handle_key(app: &mut app::App, code: KeyCode) -> Option<Action> {
         app::Screen::OpenClawSubagents => handle_openclaw_subagents_key(app, code),
         app::Screen::OpenClawSubagentDetail => handle_openclaw_subagent_detail_key(app, code),
         app::Screen::Pi => handle_pi_key(app, code),
+        app::Screen::PiSubscriptions => handle_pi_subscriptions_key(app, code),
         app::Screen::PiProfile => handle_pi_profile_key(app, code),
         app::Screen::PiProvider => handle_pi_provider_key(app, code),
         app::Screen::PiModel => handle_pi_model_key(app, code),
@@ -67,6 +68,13 @@ pub(super) fn handle_key(app: &mut app::App, code: KeyCode) -> Option<Action> {
         app::Screen::MinimaxRuntime => handle_minimax_runtime_key(app, code),
         app::Screen::MinimaxSessions => handle_minimax_sessions_key(app, code),
         app::Screen::MinimaxCli => handle_minimax_cli_key(app, code),
+        app::Screen::AntigravityConfig => handle_antigravity_config_key(app, code),
+        app::Screen::AntigravityDesktop => handle_antigravity_desktop_key(app, code),
+        app::Screen::AntigravityWorkspaces => handle_antigravity_workspaces_key(app, code),
+        app::Screen::AntigravityPermissions => handle_antigravity_permissions_key(app, code),
+        app::Screen::AntigravityMcp => handle_antigravity_mcp_key(app, code),
+        app::Screen::AntigravitySessions => handle_antigravity_sessions_key(app, code),
+        app::Screen::AntigravityCli => handle_antigravity_cli_key(app, code),
     }
 }
 

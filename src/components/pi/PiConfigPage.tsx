@@ -45,6 +45,7 @@ import { usePiStore } from '@/store/pi-store'
 import { ConfigStatus } from './ConfigStatus'
 import { ProviderCard } from './ProviderCard'
 import { ProviderDialog } from './ProviderDialog'
+import { PiSubscriptionsSection } from './PiSubscriptionsSection'
 import {
   PiImportFromChannelDialog,
   type PiImportResult,
@@ -53,6 +54,7 @@ import {
   type PiProviderConfig,
   type PiModel_Deserialize,
   type PiProfile,
+  type PiSubscriptionStatusItem,
 } from '@/lib/bindings'
 
 /** pi settings.md § Model and thinking: the `defaultThinkingLevel` enum. */
@@ -93,8 +95,13 @@ export function PiConfigPage() {
   const setError = usePiStore(state => state.setError)
   const settings = usePiStore(state => state.settings)
   const liveProviders = usePiStore(state => state.liveProviders)
+  const startupOptions = usePiStore(state => state.startupOptions)
+  const subscriptionsStatus = usePiStore(state => state.subscriptionsStatus)
   const loadSettings = usePiStore(state => state.loadSettings)
   const saveSettings = usePiStore(state => state.saveSettings)
+  const loadSubscriptionsStatus = usePiStore(
+    state => state.loadSubscriptionsStatus
+  )
 
   const [providerDialogOpen, setProviderDialogOpen] = useState(false)
   const [editingProviderId, setEditingProviderId] = useState<string | null>(
@@ -159,7 +166,14 @@ export function PiConfigPage() {
     init()
     loadConfigStatus()
     loadSettings()
-  }, [loadProfiles, loadActiveProfileId, loadConfigStatus, loadSettings])
+    loadSubscriptionsStatus()
+  }, [
+    loadProfiles,
+    loadActiveProfileId,
+    loadConfigStatus,
+    loadSettings,
+    loadSubscriptionsStatus,
+  ])
 
   const handleProfileChange = (profileId: string) => {
     selectProfile(profileId)
@@ -283,23 +297,34 @@ export function PiConfigPage() {
     }
   }
 
-  // Startup-model choices: the profile being edited plus what the live
-  // models.json already holds. Pi's own catalog stays free text here; the TUI
-  // Defaults screen and `dg pi settings candidates` list it for reference.
+  // Startup-model choices: the profile being edited, live models.json, Pi's
+  // cached catalog, and authenticated subscription providers.
   const profileProviders = currentProfile?.providers ?? {}
+  const startupProviders = startupOptions?.providers ?? []
+  const startupModelsByProvider = startupOptions?.models ?? {}
   const providerIds = Array.from(
-    new Set([...Object.keys(profileProviders), ...Object.keys(liveProviders)])
+    new Set([
+      ...Object.keys(profileProviders),
+      ...Object.keys(liveProviders),
+      ...startupProviders,
+    ])
   ).sort()
   const modelsOf = (providerId: string) => {
     const ids = [
       ...(profileProviders[providerId]?.models ?? []).map(model => model.id),
       ...(liveProviders[providerId]?.models ?? []).map(model => model.id),
+      ...(startupModelsByProvider[providerId] ?? []),
     ]
     return Array.from(new Set(ids))
   }
   const modelIds = defaultProvider.trim()
     ? modelsOf(defaultProvider.trim())
     : Array.from(new Set(providerIds.flatMap(modelsOf)))
+
+  const subscriptionStatusById = new Map<string, PiSubscriptionStatusItem>()
+  for (const item of subscriptionsStatus?.items ?? []) {
+    subscriptionStatusById.set(item.providerId, item)
+  }
 
   return (
     <div className="flex flex-col h-full">
@@ -321,6 +346,7 @@ export function PiConfigPage() {
               loadProfiles()
               loadConfigStatus()
               loadSettings()
+              loadSubscriptionsStatus()
             }}
             disabled={isLoading}
             title={t('common.refresh')}
@@ -519,6 +545,9 @@ export function PiConfigPage() {
           </div>
         </div>
 
+        {/* Subscriptions Section (auth.json — global across profiles) */}
+        <PiSubscriptionsSection onEditOverlay={handleEditProvider} />
+
         {/* Providers Section */}
         {currentProfile && (
           <div className="space-y-3 p-4 border rounded-lg">
@@ -575,6 +604,9 @@ export function PiConfigPage() {
                       key={providerId}
                       providerId={providerId}
                       config={config ?? undefined}
+                      subscriptionStatus={subscriptionStatusById.get(
+                        providerId
+                      )}
                       onEdit={() => handleEditProvider(providerId)}
                       onDelete={() => setDeleteProviderId(providerId)}
                     />

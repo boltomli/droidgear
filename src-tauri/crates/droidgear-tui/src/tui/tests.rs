@@ -1746,6 +1746,13 @@ fn nav_groups_cover_all_screens_exactly_once() {
         app::Screen::MinimaxRuntime,
         app::Screen::MinimaxSessions,
         app::Screen::MinimaxCli,
+        app::Screen::AntigravityConfig,
+        app::Screen::AntigravityDesktop,
+        app::Screen::AntigravityWorkspaces,
+        app::Screen::AntigravityPermissions,
+        app::Screen::AntigravityMcp,
+        app::Screen::AntigravitySessions,
+        app::Screen::AntigravityCli,
     ];
     for screen in screens {
         let group = app::App::group_of_screen(screen)
@@ -1771,8 +1778,18 @@ fn nav_group_order_matches_gui_sidebar() {
     assert_eq!(
         labels,
         vec![
-            "Droid", "OpenCode", "Codex", "Claude", "OpenClaw", "Hermes", "Pi", "OMP", "Copilot",
-            "Dsh", "MiniMax",
+            "Droid",
+            "OpenCode",
+            "Codex",
+            "Claude",
+            "OpenClaw",
+            "Hermes",
+            "Pi",
+            "OMP",
+            "Copilot",
+            "Dsh",
+            "MiniMax",
+            "Antigravity",
         ]
     );
 }
@@ -2207,8 +2224,8 @@ fn dsh_config_snapshot(
     warnings: Vec<droidgear_core::dsh_config::DshMigrationWarning>,
 ) -> droidgear_core::dsh_config::DshConfigSnapshot {
     droidgear_core::dsh_config::DshConfigSnapshot {
-        schema_version: "0.2.1-rc.2".to_string(),
-        installed_version: Some("0.2.1".to_string()),
+        schema_version: "0.3.0-rc.2".to_string(),
+        installed_version: Some("0.3.0-rc.2".to_string()),
         profile: Some("desktop".to_string()),
         profile_patch_path: "/tmp/home/.dsh/profiles/desktop/cordis.patch.yml".to_string(),
         home_patch_path: "/tmp/home/.dsh/cordis.patch.yml".to_string(),
@@ -2357,8 +2374,8 @@ fn dsh_config_renders_header_tiered_entries_and_warnings() {
     for visible in [
         "Dsh Config",
         "Profile: desktop",
-        "Schema: 0.2.1-rc.2",
-        "Installed: 0.2.1",
+        "Schema: 0.3.0-rc.2",
+        "Installed: 0.3.0-rc.2",
         "Profile patch: /tmp/home/.dsh/profiles/desktop/cordis.patch.yml",
         "Patch hash: 0123456789abcdef",
         "Warnings (3)",
@@ -3411,4 +3428,288 @@ fn format_hermes_session_detail_skips_empty_usage_breakdown() {
 
     let formatted = super::actions::format_hermes_session_detail(&detail);
     assert!(!formatted.contains("Usage by task"), "{formatted}");
+}
+
+#[test]
+fn antigravity_tui_config_mcp_and_sessions_flow() {
+    let temp = TempDir::new().unwrap();
+    let mut app = app::App::new(temp.path().to_path_buf());
+
+    // Toggle terminal sandbox on CLI Settings screen.
+    app.screen = app::Screen::AntigravityConfig;
+    refresh_screen_data(&mut app);
+    app.antigravity_cli_field_index = 6; // enableTerminalSandbox
+    handle_key(&mut app, KeyCode::Char(' '));
+    let snapshot =
+        droidgear_core::antigravity::read_antigravity_config_for_home(temp.path()).unwrap();
+    assert!(snapshot.cli.enable_terminal_sandbox);
+
+    // Toggle Desktop ADC setting on Desktop screen.
+    app.screen = app::Screen::AntigravityDesktop;
+    refresh_screen_data(&mut app);
+    app.antigravity_desktop_field_index = 4; // enableAdc
+    handle_key(&mut app, KeyCode::Char(' '));
+    let snapshot =
+        droidgear_core::antigravity::read_antigravity_config_for_home(temp.path()).unwrap();
+    assert_eq!(snapshot.desktop.enable_adc, Some(true));
+
+    // Add and toggle a shared MCP server via modal input + Space key.
+    app.screen = app::Screen::AntigravityMcp;
+    refresh_screen_data(&mut app);
+    modal::run_input_action(
+        &mut app,
+        app::InputAction::AntigravityAddMcpHttp,
+        "docs https://mcp.example.com/mcp".to_string(),
+    )
+    .unwrap();
+    assert_eq!(app.antigravity_mcp_servers.len(), 1);
+    assert!(!app.antigravity_mcp_servers[0].config.disabled);
+
+    handle_key(&mut app, KeyCode::Char(' '));
+    assert!(app.antigravity_mcp_servers[0].config.disabled);
+
+    // Filter Antigravity sessions by source.
+    app.screen = app::Screen::AntigravitySessions;
+    app.antigravity_sessions = vec![
+        droidgear_core::antigravity_sessions::AntigravitySessionSummary {
+            id: "c1".to_string(),
+            title: "CLI chat".to_string(),
+            preview: String::new(),
+            source: "cli".to_string(),
+            project: "/work".to_string(),
+            project_id: "default-cli-project".to_string(),
+            status: "idle".to_string(),
+            step_count: 2,
+            model: "gemini-4-neon-high".to_string(),
+            modified_at: 1700000000000.0,
+            last_user_input_at: 1700000000000.0,
+            token_usage: droidgear_core::sessions::TokenUsage::default(),
+            parent_conversation_id: None,
+            nesting_depth: 0,
+            agent_name: None,
+            has_transcript: true,
+        },
+        droidgear_core::antigravity_sessions::AntigravitySessionSummary {
+            id: "d1".to_string(),
+            title: "Desktop chat".to_string(),
+            preview: String::new(),
+            source: "desktop".to_string(),
+            project: "/docs".to_string(),
+            project_id: "proj".to_string(),
+            status: "idle".to_string(),
+            step_count: 2,
+            model: "gemini-4-neon-high".to_string(),
+            modified_at: 1700000000000.0,
+            last_user_input_at: 1700000000000.0,
+            token_usage: droidgear_core::sessions::TokenUsage::default(),
+            parent_conversation_id: None,
+            nesting_depth: 0,
+            agent_name: None,
+            has_transcript: true,
+        },
+    ];
+    assert_eq!(app.antigravity_filtered_sessions().len(), 2);
+    handle_key(&mut app, KeyCode::Char('f'));
+    assert_eq!(app.antigravity_sessions_filter, "cli");
+    assert_eq!(app.antigravity_filtered_sessions().len(), 1);
+    handle_key(&mut app, KeyCode::Char('f'));
+    assert_eq!(app.antigravity_sessions_filter, "desktop");
+    assert_eq!(app.antigravity_filtered_sessions().len(), 1);
+}
+
+#[test]
+fn antigravity_config_renders_display_preview_on_wide_and_hides_on_narrow() {
+    use ratatui::{backend::TestBackend, Terminal};
+
+    let mut app = app::App::new(PathBuf::from("/tmp/test-home"));
+    app.screen = app::Screen::AntigravityConfig;
+    let mut cfg = droidgear_core::antigravity::AntigravityConfigSnapshot::default();
+    cfg.cli.color_scheme = Some("tokyo night".to_string());
+    cfg.cli.show_thinking = true;
+    cfg.cli.verbosity = Some("high".to_string());
+    cfg.cli.editor_mode = Some("vim".to_string());
+    cfg.cli.usage_indicators = vec!["context".to_string(), "quota".to_string()];
+    cfg.cli.show_tips = true;
+    app.antigravity_config = Some(cfg);
+
+    // Wide terminal (>= 96 cols): shows side-by-side Display Preview panel.
+    let backend = TestBackend::new(120, 30);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
+    let wide_text: String = terminal
+        .backend()
+        .buffer()
+        .content
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect();
+    assert!(
+        wide_text.contains("Display Preview (tokyo night)"),
+        "expected wide viewport to render Display Preview panel"
+    );
+    assert!(wide_text.contains("NORMAL"));
+    assert!(wide_text.contains("Thought for 2.1s"));
+
+    // Narrow terminal (< 96 cols): omits preview panel cleanly without panicking.
+    let narrow_backend = TestBackend::new(70, 24);
+    let mut narrow_terminal = Terminal::new(narrow_backend).unwrap();
+    narrow_terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
+    let narrow_text: String = narrow_terminal
+        .backend()
+        .buffer()
+        .content
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect();
+    assert!(!narrow_text.contains("Display Preview"));
+}
+
+#[test]
+fn pi_subscriptions_screen_navigation_actions_and_rendering() {
+    use ratatui::{backend::TestBackend, Terminal};
+
+    let temp = TempDir::new().unwrap();
+    let mut app = app::App::new(temp.path().to_path_buf());
+    app.screen = app::Screen::Pi;
+    refresh_pi(&mut app);
+
+    // Open embedded subscriptions screen via `S`
+    handle_key(&mut app, KeyCode::Char('S'));
+    assert_eq!(app.screen, app::Screen::PiSubscriptions);
+    let status = app
+        .pi_subscriptions
+        .as_ref()
+        .expect("subscriptions status loaded");
+    assert_eq!(status.catalog[0].provider_id, "google-ai-ultra");
+
+    // Render screen cleanly with TestBackend
+    let backend = TestBackend::new(120, 30);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
+    let rendered: String = terminal
+        .backend()
+        .buffer()
+        .content
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect();
+    assert!(rendered.contains("Pi Subscriptions (auth.json)"));
+    assert!(rendered.contains("Google AI Ultra plan"));
+    assert!(rendered.contains("google-ai-ultra"));
+
+    // `l` dispatches interactive OAuth login for google-ai-ultra
+    let login_action = handle_key(&mut app, KeyCode::Char('l'));
+    assert!(matches!(
+        login_action,
+        Some(Action::PiLoginSubscription {
+            ref provider_id,
+            use_api_key: false,
+            no_browser: false,
+        }) if provider_id == "google-ai-ultra"
+    ));
+
+    // `b` dispatches --no-browser login
+    let no_browser_action = handle_key(&mut app, KeyCode::Char('b'));
+    assert!(matches!(
+        no_browser_action,
+        Some(Action::PiLoginSubscription {
+            ref provider_id,
+            use_api_key: false,
+            no_browser: true,
+        }) if provider_id == "google-ai-ultra"
+    ));
+
+    // `k` rejects API key on OAuth-only google-ai-ultra
+    handle_key(&mut app, KeyCode::Char('k'));
+    assert!(app.modal.is_none());
+    assert!(app.toast_message().contains("OAuth"));
+
+    // `v` dispatches auth check, `t` dispatches connection test
+    assert!(matches!(
+        handle_key(&mut app, KeyCode::Char('v')),
+        Some(Action::PiCheckSubscriptionAuth { ref provider_id }) if provider_id == "google-ai-ultra"
+    ));
+    assert!(matches!(
+        handle_key(&mut app, KeyCode::Char('t')),
+        Some(Action::TestPiSubscription { ref provider_id, model_id: None }) if provider_id == "google-ai-ultra"
+    ));
+
+    // Enter opens default-model picker and saves settings.json
+    handle_key(&mut app, KeyCode::Enter);
+    assert!(matches!(
+        app.modal,
+        Some(app::Modal::Select {
+            action: app::SelectAction::PiPickSubscriptionModelDefault { ref provider_id },
+            ..
+        }) if provider_id == "google-ai-ultra"
+    ));
+    handle_key(&mut app, KeyCode::Enter);
+    let settings = droidgear_core::pi::read_pi_settings_for_home(temp.path()).unwrap();
+    assert_eq!(
+        settings.default_provider.as_deref(),
+        Some("google-ai-ultra")
+    );
+    assert_eq!(settings.default_model.as_deref(), Some("gemini-4-hydrogen"));
+
+    // `o` creates a safe google-ai-ultra overlay in current profile and opens PiProvider
+    handle_key(&mut app, KeyCode::Char('o'));
+    assert_eq!(app.screen, app::Screen::PiProvider);
+    assert_eq!(
+        app.pi_current_provider_id().as_deref(),
+        Some("google-ai-ultra")
+    );
+    let detail = app.pi_detail.as_ref().unwrap();
+    let overlay = &detail.providers["google-ai-ultra"];
+    assert_eq!(overlay.api.as_deref(), Some("google-interactions"));
+    assert!(overlay.auth_header.is_none());
+    assert!(overlay.api_key.is_none());
+
+    // API selector on PiProvider includes google-interactions
+    app.pi_provider_field_index = 1;
+    handle_key(&mut app, KeyCode::Enter);
+    match &app.modal {
+        Some(app::Modal::Select { options, .. }) => {
+            assert!(options.contains(&"google-interactions".to_string()));
+        }
+        other => panic!("expected Select modal, got {other:?}"),
+    }
+    handle_key(&mut app, KeyCode::Esc);
+
+    // Save API key for a plan API-key subscription (`zai`) and confirm logout modal
+    app.screen = app::Screen::PiSubscriptions;
+    refresh_pi_subscriptions(&mut app);
+    let zai_idx = app
+        .pi_subscriptions
+        .as_ref()
+        .unwrap()
+        .catalog
+        .iter()
+        .position(|c| c.provider_id == "zai")
+        .unwrap();
+    app.pi_subscription_index = zai_idx;
+    handle_key(&mut app, KeyCode::Char('k'));
+    assert!(matches!(
+        app.modal,
+        Some(app::Modal::Input {
+            is_secret: true,
+            action: app::InputAction::PiSaveSubscriptionApiKey { ref provider_id },
+            ..
+        }) if provider_id == "zai"
+    ));
+    if let Some(app::Modal::Input { value, .. }) = &mut app.modal {
+        *value = "zai-plan-key".to_string();
+    }
+    handle_key(&mut app, KeyCode::Enter);
+    let auth_path = droidgear_core::pi_subscriptions::pi_auth_path_for_home(temp.path()).unwrap();
+    let auth_text = std::fs::read_to_string(auth_path).unwrap();
+    assert!(auth_text.contains("zai-plan-key"));
+
+    handle_key(&mut app, KeyCode::Char('d'));
+    assert!(matches!(
+        app.modal,
+        Some(app::Modal::Confirm {
+            action: app::ConfirmAction::PiLogoutSubscription { ref provider_id },
+            ..
+        }) if provider_id == "zai"
+    ));
 }

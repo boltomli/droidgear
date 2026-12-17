@@ -2,7 +2,7 @@
 
 [中文](README.md)
 
-A desktop enhancement tool for [Factory Droid](https://factory.ai) / [Claude](https://claude.ai) / [OpenClaw](https://openclaw.ai) / [Codex](https://github.com/openai/codex) / [OpenCode](https://opencode.ai) / [Hermes Agent](https://hermes-agent.nousresearch.com) / [Pi](https://pi.dev) / [Dsh (DeepSeek Harness)](https://deepseek.ai) / [MiniMax Code](https://code.minimax.cn).
+A desktop enhancement tool for [Factory Droid](https://factory.ai) / [Claude](https://claude.ai) / [OpenClaw](https://openclaw.ai) / [Codex](https://github.com/openai/codex) / [OpenCode](https://opencode.ai) / [Hermes Agent](https://hermes-agent.nousresearch.com) / [Pi](https://pi.dev) / [Dsh (DeepSeek Harness)](https://deepseek.ai) / [MiniMax Code](https://code.minimax.cn) / [Antigravity](https://antigravity.google).
 
 Supports custom AI models (BYOK), embedded terminal, session & specs management, MCP server configuration, and more.
 
@@ -135,6 +135,7 @@ Configuration remains ordinary `~/.factory/mcp.json`: this preset stores a nonse
 - **Registry-Driven Models** - Enrich Pi provider models from the built-in model registry, with provider-neutral thinking level mapping. Models whose Anthropic profile is `anthropic-adaptive` (such as `claude-opus-5-5`) get `compat.forceAdaptiveThinking`; an explicit opt-out already stored on the model is kept
 - **Upstream Field Alignment** - Model `type`, `baseUrl`, `inputLimits`, `promptCache`, `samplingParams` (including per thinking level), provider `name`, and every `compat` flag are editable; applying a profile merges over the live file, so unknown keys and `$schema` survive
 - **Startup Model** - A default-model card (GUI) and the TUI `D` / `M` / `T` / `x` keys read and write `defaultProvider` / `defaultModel` / `defaultThinkingLevel` in `~/.pi/agent/settings.json`; an apply that strands the startup model re-points it at the first available model and says why
+- **Subscriptions & Google AI Ultra** - Manage the full Pi subscriptions catalog in `~/.pi/agent/auth.json` (10 plans / 18 provider IDs): OAuth account sign-in (Google AI Ultra with PKCE + DPoP, OpenAI Codex, OpenAI, GitHub Copilot, Kimi, Meta, xAI) and plan API keys (OpenCode Go, Z.ai, Qwen/Xiaomi token plans, and more). Login / check / logout / model listing delegate to the installed `pi` CLI; connection tests copy only the target auth entry and redact secrets. GUI embeds this in the Providers page; TUI opens it from the Pi screen with `S`/`u`
 
 ### Dsh (DeepSeek Harness) Support
 
@@ -142,6 +143,7 @@ Configuration remains ordinary `~/.factory/mcp.json`: this preset stores a nonse
 - **API Key Values** - Configure API key values in `~/.dsh/.credentials.yaml` (0600 permissions). A provider's credential reference defaults to `<PROVIDER_ID>_API_KEY` and can be overridden to reuse an existing environment variable; the stored value wins over the environment and `.env`
 - **Official DeepSeek API Key** - On the Models tab and in the TUI (`o`), set the official key for users who do not sign in through DSH. The value is stored for `llm-deepseek.apiKeyEnv` (default `DEEPSEEK_API_KEY`); clearing it falls back to the environment
 - **Visual Configuration** - The composed desktop / web profile is edited across seven tabs: overview, models, general, agent, network, advanced, and diagnostics. In the TUI, `c` inspects and edits fields and toggles an entry's disabled state. Writes go to the profile `cordis.patch.yml`, keep comments and `!!js`, redact secrets, and use a revision hash so a concurrent edit is not overwritten
+- **DSH 0.3 Alignment** - The schema snapshot is generated from DSH 0.3.0-rc.2 (221 entries / 550 fields) and covers `ui-cua` (Computer use), `action-cards`, the new `web-deepseek-api` billing fields, and `subagent-claude-code`; migration warnings cover retired bundles, renamed/removed entries, `agent-loop.agents`, and legacy web API fields
 - **Default Reasoning and Default Model** - A pi-ai route can set a default thinking level (`off` through `max`, suggested as High when every model on the route supports it). Marking a model as the default writes `agent-default-model` (TUI: `g`)
 - **Model Input Modality** - Show and edit per-model text / image input. Until pinned, image follows the registry suggestion, so a custom route is not treated as text-only by DSH
 - **Channel Import** - Import providers from channels (auto-fills ID, base URL, key, and API type)
@@ -176,14 +178,23 @@ Configuration remains ordinary `~/.factory/mcp.json`: this preset stores a nonse
 - **Session browser (read-only)** - Browse sessions under `<dataDir>/v2/sessions`: title, model, messages, thinking, tool calls and token usage. No delete or rename
 - **mcode CLI** - Detects installation and version, shows the official install commands when it is missing, and launches `mcode` in an external or the embedded terminal
 
+### Google Antigravity Support
+
+- **CLI Settings** - Losslessly read and write `~/.gemini/antigravity-cli/settings.json` (`0600`, omitting default values and preserving unknown keys): default model & Orchestrator (`planner` / `executor`), `agentMode`, `toolPermission`, `artifactReviewPolicy`, terminal sandbox, non-workspace access, fine-grained `permissions` (`allow` / `ask` / `deny`), `trustedWorkspaces`, and display/usage indicator preferences
+- **Desktop & Shared Config** - Losslessly read and write `userSettings` in `~/.gemini/config/config.json` (permission preset, command auto-execution, non-workspace access, sandbox, ADC, remote control hostname) alongside a read-only list of recorded `plugins`
+- **Shared MCP Servers** - Manage `~/.gemini/config/mcp_config.json` shared across CLI and Desktop (Stdio & Streamable HTTP, `serverUrl`/`url`, env vars, headers, signed `timeoutSeconds`, and enable/disable toggle while preserving unknown fields)
+- **Read-only Session History** - Merge and deduplicate CLI (`~/.gemini/antigravity-cli/conversation_summaries.db`) and Desktop (`~/.gemini/antigravity/conversation_summaries.db`) conversations plus `transcript.jsonl`, with source filtering, workspace grouping, thinking & tool call rendering, token/cache stats, live watching, and `agy --resume <id>` launch for CLI sessions
+- **CLI Status & Quota** - Detect `agy` version and Desktop installation, fetch available models (`agy models`), inspect quota usage (`agy usage --json`), and launch `agy` from the built-in/external terminal or TUI (`droidgear-tui run antigravity`)
+
 ### Playground
 
 - **Video Generation** - A top-level view that sends one real request per model and previews the result, supporting New API Sora / OpenAI Videos, New API native and Doubao / Ark protocols with a per-model choice
 - **Image Generation** - A second page in the same view with OpenAI ChatCompletions, OpenAI Images (`/v1/images/generations`) and Google Gemini (`generateContent` / `imagen: predict`); generation is one synchronous request, multiple results switch through thumbnails, and decoded images are stored locally. Models saved on the removed Responses protocol load as Images
+- **Chat** - A third page in the same view with ChatCompletions, OpenAI Responses, Anthropic Messages and Google Gemini streaming protocols; multiple conversations, reasoning blocks, token usage, stop generation, and per-conversation system prompt / advanced parameters
 - **Model Sources** - Import models from a channel in three steps (channel, token, models), or enter a model ID with a custom base URL and API key; entries keep only the channel and token ids so rotating either needs no re-import, and secrets live in their own owner-only file
 - **Task Management** - Video tasks can be created, queried, cancelled and re-run; image tasks can be re-run or loaded back into the form. Both lists filter by status, videos auto-refresh, and results render in an HTML5 player or an image preview
 - **Reference Images** - A thumbnail grid that takes pasted URLs and local files (20 MB per image); videos map them to `image` / `images` / Ark `reference_image`, images send chat image blocks or Gemini `inlineData`. OpenAI Images does not accept reference images
-- **Persistence** - Models, secrets and task records live under `~/.droidgear/playground/`, so a restart restores the task list and ongoing video tasks keep polling; generated images go to `media/images/`
+- **Persistence** - Models, secrets, task records and chat conversations live under `~/.droidgear/playground/`, so a restart restores the task list, conversations and ongoing video tasks keep polling; generated images go to `media/images/`
 - **Read-Only** - Only reads channels and never writes a tool config; not available in the TUI
 
 ### Other Features
@@ -234,7 +245,7 @@ The TUI version supports the following configuration management features:
 - **OpenCode Profiles**: Provider/Auth configuration management
 - **OpenClaw Profiles**: Configuration management and apply (with Subagents/Helpers nav entries)
 - **Hermes Profiles**: Configuration management and apply, including a read-only session browser (`state.db`)
-- **Pi Profiles**: Provider/Model configuration management and apply, with `D` / `M` / `T` / `x` for the startup model
+- **Pi Profiles**: Provider/Model configuration management and apply, with `D` / `M` / `T` / `x` for the startup model and `S`/`u` for subscriptions / Google AI Ultra
 - **Dsh**: Visual profile configuration (`c`), plus `llm-pi-ai.providers` and credential management (channel import, model fetching, the official DeepSeek API key, default reasoning, and the default model)
 - **Copilot Profiles**: BYOK profile configuration and apply (with channel import and temporary run)
 - **OMP**: Custom provider CRUD, channel import and model JSON editing (`models.yml`), plus the 15 `config.yml` roles, default thinking level and model presets

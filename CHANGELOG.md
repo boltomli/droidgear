@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.5.1
+
+**New Features / 新功能**
+
+- Pi Google AI Ultra and Subscriptions (GUI + TUI): manage the full Pi subscriptions catalog in `~/.pi/agent/auth.json` — all 10 upstream plans / 18 provider IDs — covering OAuth account sign-in (`google-ai-ultra` with PKCE + RFC 9449 DPoP, `openai-codex`, `openai`, `github-copilot`, `kimi-coding`, `meta`, `xai`) and plan API keys (`opencode-go`, `zai` / `zai-coding-cn`, `qwen-token-plan*`, `xiaomi-token-plan*`). Login, check/refresh, logout, and model listing delegate to the installed `pi` CLI under `PI_CODING_AGENT_DIR`; status reads validate Google's P-256 `dpopKey` and the 5-minute refresh window without returning raw tokens. Plan keys write atomically at `0600` while preserving other `auth.json` entries. Connection tests copy only the target auth entry into an isolated dir and redact secrets. Startup reconciliation keeps `google-ai-ultra` defaults when applying `models.json` profiles. GUI embeds subscriptions in the Pi Providers page (in-app / external terminal login, `--no-browser`, verify, connection test, set-as-default, overlay, sign-out); TUI adds `S`/`u` on the Pi screen for full parity / Pi Google AI Ultra 与订阅（GUI + TUI）：在 `~/.pi/agent/auth.json` 管理完整 Pi 订阅目录——上游全部 10 个计划 / 18 个 Provider ID——覆盖 OAuth 账号登录（`google-ai-ultra` 的 PKCE + RFC 9449 DPoP、`openai-codex`、`openai`、`github-copilot`、`kimi-coding`、`meta`、`xai`）与计划 API Key（`opencode-go`、`zai` / `zai-coding-cn`、`qwen-token-plan*`、`xiaomi-token-plan*`）。登录、检查/刷新、登出与模型列表委托给已安装的 `pi` CLI（`PI_CODING_AGENT_DIR`）；状态读取校验 Google 的 P-256 `dpopKey` 与 5 分钟刷新窗口，不返回原始令牌。计划 Key 以 `0600` 原子写入并保留 `auth.json` 其他条目。连通检测只复制目标认证条目到隔离目录并脱敏。应用 `models.json` Profile 时启动模型对账会保留 `google-ai-ultra` 默认项。GUI 将订阅嵌入 Pi Providers 页（内置/外部终端登录、`--no-browser`、校验、连通检测、设为默认、覆盖、登出）；TUI 在 Pi 屏按 `S`/`u` 提供对等能力
+- DSH 0.3.0-rc.2 support (GUI + TUI): regenerate the config schema snapshot from DSH 0.3.0-rc.2 (8 bundles / 221 entries / 550 fields / 220 desktop-darwin active), including `dsh-desktop-host`, `plugin-market-bundle`, `forge-bundle`, `subagent-codex`, and `subagent-claude-code` (retired `agent-team-profile` removed). Migration warnings cover legacy `web-deepseek-api` fields, removed `action-cards.queuedMessageLimit` / `agent-loop.agents` / `tools.mode` / `tools.maxParallelSubCalls`, renamed `imageMaxBytes` → `imageTargetBytes`, and renamed/removed entries. UI adds `ui-cua` (Computer use), `action-cards`, `ui-chat.foldedReplies`, and the new `web-deepseek-api` billing / per-capability endpoint fields; model API protocol choices align with DSH 0.3's four supported protocols / DSH 0.3.0-rc.2 支持（GUI + TUI）：按 DSH 0.3.0-rc.2 重新生成配置 Schema 快照（8 个 bundle / 221 条目 / 550 字段 / 220 个 desktop-darwin 生效项），覆盖 `dsh-desktop-host`、`plugin-market-bundle`、`forge-bundle`、`subagent-codex` 与 `subagent-claude-code`（退役 `agent-team-profile` 已移除）。迁移提示覆盖旧版 `web-deepseek-api` 字段、已移除的 `action-cards.queuedMessageLimit` / `agent-loop.agents` / `tools.mode` / `tools.maxParallelSubCalls`、`imageMaxBytes` → `imageTargetBytes` 重命名，以及改名/移除的条目。UI 新增 `ui-cua`（Computer use）、`action-cards`、`ui-chat.foldedReplies` 与新的 `web-deepseek-api` 计费/分能力端点字段；模型 API 协议选项与 DSH 0.3 支持的四种协议对齐
+
+## v1.5.0
+
+**New Features / 新功能**
+
+- Google Antigravity support (GUI + TUI): manage CLI settings in `~/.gemini/antigravity-cli/settings.json` (lossless `0600` writes that omit defaults and preserve unknown keys — default model & Orchestrator planner/executor, `agentMode`, `toolPermission`, `artifactReviewPolicy`, terminal sandbox, non-workspace access, fine-grained `permissions`, `trustedWorkspaces`, and display/usage indicators); edit Desktop-shared `userSettings` in `~/.gemini/config/config.json` with a read-only plugins list; manage shared MCP servers in `~/.gemini/config/mcp_config.json` (Stdio & Streamable HTTP); browse merged read-only CLI + Desktop session history with source filtering, workspace grouping, thinking/tool rendering, token/cache stats, live watching, and `agy --resume <id>`; detect `agy` / Desktop, fetch models and quota (`agy models` / `agy usage --json`), preview display settings, and launch from the built-in/external terminal or TUI (`droidgear-tui run antigravity`) / Google Antigravity 支持（GUI + TUI）：无损读写 `~/.gemini/antigravity-cli/settings.json`（`0600`，省略默认值并保留未知键——默认模型与 Orchestrator planner/executor、`agentMode`、`toolPermission`、`artifactReviewPolicy`、终端沙箱、非工作区访问、细粒度 `permissions`、`trustedWorkspaces` 以及外观/用量指示器）；编辑 Desktop 共享的 `~/.gemini/config/config.json` 中 `userSettings` 并只读展示 plugins；管理共用 MCP（`~/.gemini/config/mcp_config.json`，Stdio 与 Streamable HTTP）；合并浏览 CLI + Desktop 只读会话历史（来源筛选、按工作区分组、思考/工具展示、Token/缓存统计、实时监听、`agy --resume <id>`）；检测 `agy` / Desktop、拉取模型与配额、预览显示设置，并从内置/外部终端或 TUI 启动
+
+**Improvements / 改进**
+
+- Faster cross-tool session lists: shared file-fingerprint + bounded LRU cache (`(path, len, mtime)`) avoids re-parsing unchanged session files/DBs, and a coalesced session watcher reduces redundant reloads across Droid, Codex, Dsh, Pi, OMP, Hermes, MiniMax, and Antigravity / 跨工具会话列表提速：共享文件指纹与有界 LRU 缓存（`(path, len, mtime)`）避免重复解析未变更的会话文件/数据库，合并式会话监听减少 Droid、Codex、Dsh、Pi、OMP、Hermes、MiniMax 与 Antigravity 的冗余重载
+
+## v1.4.5
+
+**New Features / 新功能**
+
+- MiniMax Code and `mcode` CLI support (GUI + TUI): manage BYOK `custom_provider` entries and runtime defaults (`defaultModel`, `defaultModelVariant`, `permissionMode`, `minimaxModelSource`) in `<dataDir>/config.yaml` with lossless block-level YAML writes, run real generation connectivity checks, import providers from channels with shared core protocol inference, browse read-only `<dataDir>/v2/sessions` history, customize data directory paths (`MINIMAX_DATA_DIR` / `MAVIS_DATA_DIR` / Preferences → Paths), and detect or launch the `mcode` CLI / MiniMax Code 与 `mcode` CLI 支持（GUI + TUI）：读写 `<dataDir>/config.yaml` 中的 BYOK `custom_provider` 与 Runtime 默认项（`defaultModel`、`defaultModelVariant`、`permissionMode`、`minimaxModelSource`），采用无损块级 YAML 写入保留注释与托管模型树；支持真实生成连通检测、与 TUI 共用协议推断的渠道导入、`<dataDir>/v2/sessions` 只读会话浏览、数据目录自定义（`MINIMAX_DATA_DIR` / `MAVIS_DATA_DIR` / 偏好设置 → Paths），以及 `mcode` CLI 检测与启动
+- Read-only Hermes session history and shared per-task usage breakdown (GUI + TUI): browse `$HERMES_HOME/state.db` in read-only mode (with WAL-safe snapshot fallback and coalesced file watching) without mutating the gateway store, and display auxiliary per-task token usage (`SessionUsageBreakdown`) for both Hermes (`session_model_usage.task`) and OMP (`model_usage`) in the session header / Hermes 只读会话历史与共享按任务用量明细（GUI + TUI）：以只读方式浏览 `$HERMES_HOME/state.db`（支持 WAL 安全快照回退与防抖文件监听），不改动网关数据库；并在会话头部为 Hermes（`session_model_usage.task`）与 OMP（`model_usage`）统一展示旁路任务 Token 明细（`SessionUsageBreakdown`）
+- Model registry: add GPT-6.3 Astra (`gpt-6.3-astra`), MiniMax M4 (`minimax-m4`, alias `MiniMax-M4`), GLM 5.4 (`glm-5.4`), and Qwen4 35B-A3B (`qwen4-35b-a3b`) from models.dev / 模型注册表：从 models.dev 新增 GPT-6.3 Astra（`gpt-6.3-astra`）、MiniMax M4（`minimax-m4`，别名 `MiniMax-M4`）、GLM 5.4（`glm-5.4`）与 Qwen4 35B-A3B（`qwen4-35b-a3b`）
+
+**Bug Fixes / 问题修复**
+
+- Rust security audit dependency bump: upgrade `serde_json` `1.0.150` → `1.0.157` to resolve `RUSTSEC-2026-0649`, `RUSTSEC-2026-0650`, and `RUSTSEC-2026-0659` / Rust 安全审计依赖升级：将 `serde_json` 从 `1.0.150` 升级至 `1.0.157`，修复 `RUSTSEC-2026-0649`、`RUSTSEC-2026-0650` 与 `RUSTSEC-2026-0659`
+
+**Improvements / 改进**
+
+- Faster local and CI checks: adopt released TypeScript 7 (`typescript-native`) with shared incremental `tsbuildinfo`, enable `eslint --cache`, and skip React Compiler babel transforms during Vitest runs (Node 20.11+) / 本地与 CI 校验提速：采用正式版 TypeScript 7（`typescript-native`）并复用增量 `tsbuildinfo`、开启 `eslint --cache`，以及在 Vitest 运行中跳过 React Compiler babel 转换（要求 Node 20.11+）
+
 ## v1.4.4
 
 **New Features / 新功能**

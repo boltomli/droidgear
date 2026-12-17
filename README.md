@@ -2,7 +2,7 @@
 
 [English](README_EN.md)
 
-[Factory Droid](https://factory.ai) / [Claude](https://claude.ai) / [OpenClaw](https://openclaw.ai) / [Codex](https://github.com/openai/codex) / [OpenCode](https://opencode.ai) / [Hermes Agent](https://hermes-agent.nousresearch.com) / [Pi](https://pi.dev) / [Dsh (DeepSeek Harness)](https://deepseek.ai) / [MiniMax Code](https://code.minimax.cn) 的桌面增强管理工具。
+[Factory Droid](https://factory.ai) / [Claude](https://claude.ai) / [OpenClaw](https://openclaw.ai) / [Codex](https://github.com/openai/codex) / [OpenCode](https://opencode.ai) / [Hermes Agent](https://hermes-agent.nousresearch.com) / [Pi](https://pi.dev) / [Dsh (DeepSeek Harness)](https://deepseek.ai) / [MiniMax Code](https://code.minimax.cn) / [Antigravity](https://antigravity.google) 的桌面增强管理工具。
 
 支持自定义 AI 模型（BYOK）、嵌入式终端、会话与 Specs 管理、MCP 服务器配置等。
 
@@ -135,6 +135,7 @@ GUI 的 MCP「快速添加」卡片或 TUI MCP 列表的 `b` 键会打开百智�
 - **模型注册表驱动** - 从内置模型注册表丰富 Pi Provider 模型，支持与 Provider 无关的思考级别映射。Anthropic 编码为 `anthropic-adaptive` 的模型（如 `claude-opus-5-5`）会写入 `compat.forceAdaptiveThinking`，已显式关闭的配置会保留
 - **上游字段对齐** - 模型 `type`、`baseUrl`、`inputLimits`、`promptCache`、`samplingParams`（含按思考级别）、Provider `name` 与全部 `compat` 开关均可读写；应用 Profile 为合并写入，未知键与 `$schema` 保留
 - **启动模型** - 默认模型卡片（GUI）与 TUI 的 `D` / `M` / `T` / `x` 按键读写 `~/.pi/agent/settings.json` 的 `defaultProvider` / `defaultModel` / `defaultThinkingLevel`；应用 Profile 后若默认模型失效，会自动改指到第一个可用模型并说明原因
+- **订阅与 Google AI Ultra** - 在 `~/.pi/agent/auth.json` 管理完整 Pi 订阅目录（10 个计划 / 18 个 Provider ID）：OAuth 账号登录（含 Google AI Ultra 的 PKCE + DPoP、OpenAI Codex、OpenAI、GitHub Copilot、Kimi、Meta、xAI）与计划 API Key（OpenCode Go、Z.ai、Qwen/小米 Token 计划等）。登录/检查/登出/模型列表委托已安装的 `pi` CLI；连通检测只复制目标认证条目并脱敏。GUI 嵌入 Providers 页；TUI 在 Pi 屏按 `S`/`u` 进入
 
 ### Dsh（DeepSeek Harness）支持
 
@@ -142,6 +143,7 @@ GUI 的 MCP「快速添加」卡片或 TUI MCP 列表的 `b` 键会打开百智�
 - **密钥值管理** - 在 `~/.dsh/.credentials.yaml` 中配置 API 密钥值（0600 权限）。Provider 的凭据引用名默认由 ID 推导为 `<PROVIDER_ID>_API_KEY`，也可自定义以复用已有环境变量；存储值优先于环境变量与 `.env`
 - **官方 DeepSeek API Key** - 在模型页与 TUI（按 `o`）为不通过 DSH 登录的用户配置官方密钥，写入 `llm-deepseek.apiKeyEnv`（默认 `DEEPSEEK_API_KEY`）对应的凭据；清除后回退到环境变量
 - **可视化配置** - desktop / web Profile 的合成配置分为概览、模型、通用设置、Agent、网络、高级与诊断七个页签；TUI 按 `c` 查看并编辑字段、切换条目禁用。写入 Profile 的 `cordis.patch.yml`，保留注释与 `!!js`，密钥脱敏，并用修订哈希避免覆盖并发修改
+- **DSH 0.3 对齐** - Schema 快照按 DSH 0.3.0-rc.2 生成（221 条目 / 550 字段），覆盖 `ui-cua`（Computer use）、`action-cards`、`web-deepseek-api` 计费字段与 `subagent-claude-code` 等条目；迁移提示覆盖退役 bundle、改名/移除条目、`agent-loop.agents` 与旧网页 API 字段
 - **默认思考强度与默认模型** - pi-ai 路由可设置默认思考级别（`off` 至 `max`，该路由上的模型都支持时建议 High）；可将某个模型标为默认并写入 `agent-default-model`（TUI 按 `g`）
 - **模型输入类型** - 按模型查看并编辑文本 / 图像输入；未手动固定前按注册表建议填充，避免自定义路由被 DSH 当成仅文本
 - **渠道导入** - 从渠道导入 Provider（自动填充 ID、Base URL、密钥与 API 类型）
@@ -176,14 +178,23 @@ GUI 的 MCP「快速添加」卡片或 TUI MCP 列表的 `b` 键会打开百智�
 - **会话浏览（只读）** - 浏览 `<dataDir>/v2/sessions` 下的会话：标题、模型、消息、思考过程、工具调用与 token 用量；不提供删除或重命名
 - **mcode CLI** - 检测是否已安装与版本，未安装时给出官方安装命令，并可在外部终端或内置终端启动 `mcode`
 
+### Google Antigravity 支持
+
+- **CLI 设置管理** - 无损读写 `~/.gemini/antigravity-cli/settings.json`（`0600` 权限，仅保留非默认键并完整保留未知键）：默认模型与 Orchestrator（planner / executor）、`agentMode`、`toolPermission`、`artifactReviewPolicy`、终端沙箱、非工作区访问、细粒度权限规则（`allow` / `ask` / `deny`）、信任工作区（`trustedWorkspaces`）以及外观/渲染/用量指示器配置
+- **Desktop 共享配置** - 无损读写 `~/.gemini/config/config.json` 中的 `userSettings`（权限预设、命令自动执行、非工作区访问、终端沙箱、ADC、Remote Control 主机名），并只读展示已记录的 `plugins`
+- **共享 MCP 管理** - 管理 CLI 与 Desktop 共用的 `~/.gemini/config/mcp_config.json`（Stdio 与 Streamable HTTP、`serverUrl`/`url`、环境变量、请求头、超时与启用/禁用切换，保留未知字段）
+- **会话历史（只读）** - 合并并去重读取 CLI（`~/.gemini/antigravity-cli/conversation_summaries.db`）与 Desktop（`~/.gemini/antigravity/conversation_summaries.db`）会话及 `transcript.jsonl`，支持来源筛选、按工作区分组、思考与工具调用展示、Token/缓存统计、实时监听，以及在终端通过 `agy --resume <id>` 继续 CLI 会话
+- **CLI 状态与配额** - 检测 `agy` 版本与 Desktop 应用、获取模型列表（`agy models`）、查询配额使用情况（`agy usage --json`），并支持内置/外部终端启动及 TUI 对等管理
+
 ### Playground（模型测试台）
 
 - **视频生成** - 顶级视图，选一个视频模型发一次真实请求并预览结果；支持 New API Sora / OpenAI Videos、New API 原生与 Doubao / Ark 三种协议，每个模型独立选择
 - **图片生成** - 同一视图下的图片页，支持 OpenAI ChatCompletions、OpenAI Images（`/v1/images/generations`）与 Google Gemini（`generateContent` / `imagen: predict`）三种协议；同步生成、多图缩略图切换，结果保存到本地。此前保存的 Responses 模型按 Images 加载
+- **对话** - 同一视图下的对话页，支持 ChatCompletions、OpenAI Responses、Anthropic Messages 与 Google Gemini 四种流式协议；多会话历史、思考过程、用量回显、停止生成与会话级系统提示词/高级参数
 - **模型来源** - 从渠道三步导入（渠道、令牌、模型），或手填模型 ID 并配置自定义地址与 API Key；条目只保存渠道与令牌 ID，换令牌或改 Base URL 无需重新导入，密钥单独存放且仅所有者可读写
 - **任务管理** - 视频任务可创建、查询、取消与重跑，图片任务可重跑与载入参数；任务列表支持状态筛选，视频可自动刷新，完成后分别在 HTML5 播放器或图片预览区展示
 - **参考图** - 宫格添加，支持批量粘贴 URL 与本地图片（单张上限 20 MB）；视频按协议映射为 `image` / `images` / Ark `reference_image`，图片以 chat 图片块或 Gemini inlineData 发送。OpenAI Images 不接受参考图
-- **持久化** - 模型、密钥与任务记录保存在 `~/.droidgear/playground/`，重启后恢复任务列表并继续轮询进行中的视频任务；生成的图片写入 `media/images/`
+- **持久化** - 模型、密钥、任务记录与对话历史保存在 `~/.droidgear/playground/`，重启后恢复任务列表、会话并继续轮询进行中的视频任务；生成的图片写入 `media/images/`
 - **只读渠道** - 仅读取渠道，不写任何工具的配置文件；暂不支持 TUI
 
 ### 其他功能
@@ -233,7 +244,7 @@ TUI 版本支持以下配置管理功能：
 - **OpenCode Profile**：Provider/Auth 配置管理
 - **OpenClaw Profile**：配置管理与应用（含 Subagents/Helpers 导航入口）
 - **Hermes Profile**：配置管理与应用，含会话浏览（只读 `state.db`）
-- **Pi Profile**：Provider/Model 配置管理与应用，`D` / `M` / `T` / `x` 编辑启动模型
+- **Pi Profile**：Provider/Model 配置管理与应用，`D` / `M` / `T` / `x` 编辑启动模型，`S`/`u` 管理订阅与 Google AI Ultra
 - **Dsh**：Profile 可视化配置（按 `c`）、`llm-pi-ai.providers` 与凭据管理（含渠道导入、模型拉取、官方 DeepSeek API Key、默认思考强度与默认模型）
 - **Copilot Profile**：BYOK Profile 配置管理与应用（含渠道导入、临时运行）
 - **OMP**：自定义 Provider（`models.yml`）增删改与渠道导入、模型字段 JSON 编辑，以及 `config.yml` 的 15 个模型角色、默认思考级别与模型预设

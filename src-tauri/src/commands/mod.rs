@@ -3,8 +3,11 @@
 //! Each submodule contains related commands and their helper functions.
 //! Import specific commands via their submodule (e.g., `commands::preferences::greet`).
 
+pub mod antigravity;
+pub mod antigravity_sessions;
 pub mod channel;
 pub mod channel_export;
+pub mod chat;
 pub mod claude;
 pub mod claude_settings;
 pub mod codex;

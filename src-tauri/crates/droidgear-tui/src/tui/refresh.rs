@@ -309,6 +309,18 @@ pub(super) fn refresh_pi(app: &mut app::App) {
         Ok(id) => app.pi_active_id = id,
         Err(e) => app.set_toast(e, true),
     }
+
+    app.pi_settings = droidgear_core::pi::read_pi_settings_for_home(&app.home_dir).ok();
+    app.pi_subscriptions =
+        droidgear_core::pi_subscriptions::read_pi_subscriptions_status_for_home(&app.home_dir).ok();
+}
+
+pub(super) fn refresh_pi_subscriptions(app: &mut app::App) {
+    app.pi_settings = droidgear_core::pi::read_pi_settings_for_home(&app.home_dir).ok();
+    match droidgear_core::pi_subscriptions::read_pi_subscriptions_status_for_home(&app.home_dir) {
+        Ok(status) => app.pi_subscriptions = Some(status),
+        Err(e) => app.set_toast(e, true),
+    }
 }
 
 pub(super) fn refresh_pi_detail(app: &mut app::App) {
@@ -748,5 +760,41 @@ fn apply_dsh_config_snapshot(
         .unwrap_or(0);
     if app.dsh_config_field_index >= field_count {
         app.dsh_config_field_index = field_count.saturating_sub(1);
+    }
+}
+
+pub(super) fn refresh_antigravity_config(app: &mut app::App) {
+    match droidgear_core::antigravity::read_antigravity_config_for_home(&app.home_dir) {
+        Ok(snapshot) => app.antigravity_config = Some(snapshot),
+        Err(e) => app.set_toast(e, true),
+    }
+}
+
+pub(super) fn refresh_antigravity_mcp(app: &mut app::App) {
+    match droidgear_core::antigravity_mcp::load_antigravity_mcp_servers_for_home(&app.home_dir) {
+        Ok(servers) => app.antigravity_mcp_servers = servers,
+        Err(e) => app.set_toast(e, true),
+    }
+}
+
+pub(super) fn refresh_antigravity_sessions(app: &mut app::App) {
+    match droidgear_core::antigravity_sessions::list_antigravity_sessions_for_home(&app.home_dir) {
+        Ok(sessions) => app.antigravity_sessions = sessions,
+        Err(e) => app.set_toast(e, true),
+    }
+}
+
+pub(super) fn refresh_antigravity_cli(app: &mut app::App) {
+    let status = droidgear_core::antigravity_cli::detect_agy_cli();
+    let installed = status.installed;
+    app.antigravity_cli_status = Some(status);
+    if installed {
+        match droidgear_core::antigravity_cli::get_agy_quota_usage() {
+            Ok(usage) => app.antigravity_quota = Some(usage),
+            Err(e) => app.set_toast(e, true),
+        }
+        if let Ok(models) = droidgear_core::antigravity_cli::list_agy_models() {
+            app.antigravity_models = models;
+        }
     }
 }

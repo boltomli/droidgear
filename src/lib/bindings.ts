@@ -268,24 +268,6 @@ export const commands = {
 	 *  `--dangerously-skip-permissions` flag is appended.
 	 */
 	launchClaudeWithSettings: (cwd: string | null, skipDangerous: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("launch_claude_with_settings", { cwd, skipDangerous }, options)),
-	listCopilotProfiles: (options?: InvokeOptions) => typedError<CopilotProfile[], string>(__TAURI_INVOKE("list_copilot_profiles", undefined, options)),
-	getCopilotProfile: (id: string, options?: InvokeOptions) => typedError<CopilotProfile, string>(__TAURI_INVOKE("get_copilot_profile", { id }, options)),
-	saveCopilotProfile: (profile: CopilotProfile, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_copilot_profile", { profile }, options)),
-	prepareCopilotChannelImport: (profile: CopilotProfile, selection: CopilotChannelSelection, options?: InvokeOptions) => typedError<CopilotProfile, string>(__TAURI_INVOKE("prepare_copilot_channel_import", { profile, selection }, options)),
-	deleteCopilotProfile: (id: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_copilot_profile", { id }, options)),
-	duplicateCopilotProfile: (id: string, newName: string, options?: InvokeOptions) => typedError<CopilotProfile, string>(__TAURI_INVOKE("duplicate_copilot_profile", { id, newName }, options)),
-	createDefaultCopilotProfile: (options?: InvokeOptions) => typedError<CopilotProfile, string>(__TAURI_INVOKE("create_default_copilot_profile", undefined, options)),
-	getActiveCopilotProfileId: (options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("get_active_copilot_profile_id", undefined, options)),
-	applyCopilotProfile: (id: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("apply_copilot_profile", { id }, options)),
-	getCopilotConfigStatus: (options?: InvokeOptions) => typedError<CopilotConfigStatus, string>(__TAURI_INVOKE("get_copilot_config_status", undefined, options)),
-	readCopilotCurrentConfig: (options?: InvokeOptions) => typedError<CopilotCurrentConfig, string>(__TAURI_INVOKE("read_copilot_current_config", undefined, options)),
-	/**
-	 *  Launch Copilot with the selected profile's environment overlay.
-	 *  The live profile file is not changed by this command.  The terminal
-	 *  launcher writes the API key into a short-lived secure wrapper when needed,
-	 *  then removes that wrapper after Copilot exits.
-	 */
-	launchCopilot: (id: string, cwd: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("launch_copilot", { id, cwd }, options)),
 	/**  List all Codex profiles */
 	listCodexProfiles: (options?: InvokeOptions) => typedError<CodexProfile[], string>(__TAURI_INVOKE("list_codex_profiles", undefined, options)),
 	/**  Get a profile by ID */
@@ -322,6 +304,24 @@ export const commands = {
 	prepareCodexInAppRun: (id: string, options?: InvokeOptions) => typedError<CodexInAppRunPlan, string>(__TAURI_INVOKE("prepare_codex_in_app_run", { id }, options)),
 	/**  Launch Codex using a runtime `CODEX_HOME` snapshot instead of mutating live config. */
 	launchCodex: (id: string, cwd: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("launch_codex", { id, cwd }, options)),
+	listCopilotProfiles: (options?: InvokeOptions) => typedError<CopilotProfile[], string>(__TAURI_INVOKE("list_copilot_profiles", undefined, options)),
+	getCopilotProfile: (id: string, options?: InvokeOptions) => typedError<CopilotProfile, string>(__TAURI_INVOKE("get_copilot_profile", { id }, options)),
+	saveCopilotProfile: (profile: CopilotProfile, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_copilot_profile", { profile }, options)),
+	prepareCopilotChannelImport: (profile: CopilotProfile, selection: CopilotChannelSelection, options?: InvokeOptions) => typedError<CopilotProfile, string>(__TAURI_INVOKE("prepare_copilot_channel_import", { profile, selection }, options)),
+	deleteCopilotProfile: (id: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_copilot_profile", { id }, options)),
+	duplicateCopilotProfile: (id: string, newName: string, options?: InvokeOptions) => typedError<CopilotProfile, string>(__TAURI_INVOKE("duplicate_copilot_profile", { id, newName }, options)),
+	createDefaultCopilotProfile: (options?: InvokeOptions) => typedError<CopilotProfile, string>(__TAURI_INVOKE("create_default_copilot_profile", undefined, options)),
+	getActiveCopilotProfileId: (options?: InvokeOptions) => typedError<string | null, string>(__TAURI_INVOKE("get_active_copilot_profile_id", undefined, options)),
+	applyCopilotProfile: (id: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("apply_copilot_profile", { id }, options)),
+	getCopilotConfigStatus: (options?: InvokeOptions) => typedError<CopilotConfigStatus, string>(__TAURI_INVOKE("get_copilot_config_status", undefined, options)),
+	readCopilotCurrentConfig: (options?: InvokeOptions) => typedError<CopilotCurrentConfig, string>(__TAURI_INVOKE("read_copilot_current_config", undefined, options)),
+	/**
+	 *  Launch Copilot with the selected profile's environment overlay.
+	 *  The live profile file is not changed by this command.  The terminal
+	 *  launcher writes the API key into a short-lived secure wrapper when needed,
+	 *  then removes that wrapper after Copilot exits.
+	 */
+	launchCopilot: (id: string, cwd: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("launch_copilot", { id, cwd }, options)),
 	/**  List all Hermes profiles */
 	listHermesProfiles: (options?: InvokeOptions) => typedError<HermesProfile[], string>(__TAURI_INVOKE("list_hermes_profiles", undefined, options)),
 	/**  Get a profile by ID */
@@ -343,6 +343,7 @@ export const commands = {
 	/**  Read current Hermes configuration from config files */
 	readHermesCurrentConfig: (options?: InvokeOptions) => typedError<HermesCurrentConfig, string>(__TAURI_INVOKE("read_hermes_current_config", undefined, options)),
 	listHermesSessions: (options?: InvokeOptions) => typedError<HermesSessionSummary[], string>(__TAURI_INVOKE("list_hermes_sessions", undefined, options)),
+	listHermesSessionsPage: (offset: number, limit: number, options?: InvokeOptions) => typedError<SessionListPage<HermesSessionSummary>, string>(__TAURI_INVOKE("list_hermes_sessions_page", { offset, limit }, options)),
 	getHermesSessionDetail: (sessionId: string, options?: InvokeOptions) => typedError<HermesSessionDetail, string>(__TAURI_INVOKE("get_hermes_session_detail", { sessionId }, options)),
 	/**  Watches the Hermes home directory (not the database) for `state.db` writes. */
 	startHermesSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("start_hermes_sessions_watcher", undefined, options)),
@@ -409,13 +410,33 @@ export const commands = {
 	/**  Test an OMP provider connection via HTTP */
 	testOmpProviderConnection: (providerId: string, options?: InvokeOptions) => typedError<OmpProviderTestResult, string>(__TAURI_INVOKE("test_omp_provider_connection", { providerId }, options)),
 	listOmpSessions: (options?: InvokeOptions) => typedError<OmpSessionSummary[], string>(__TAURI_INVOKE("list_omp_sessions", undefined, options)),
+	listOmpSessionsPage: (offset: number, limit: number, options?: InvokeOptions) => typedError<SessionListPage<OmpSessionSummary>, string>(__TAURI_INVOKE("list_omp_sessions_page", { offset, limit }, options)),
 	getOmpSessionDetail: (sessionPath: string, options?: InvokeOptions) => typedError<OmpSessionDetail, string>(__TAURI_INVOKE("get_omp_session_detail", { sessionPath }, options)),
 	deleteOmpSession: (sessionPath: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_omp_session", { sessionPath }, options)),
 	startOmpSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("start_omp_sessions_watcher", undefined, options)),
 	stopOmpSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("stop_omp_sessions_watcher", undefined, options)),
 	/**  Test a Pi provider using an isolated temporary models.json and Pi CLI run. */
 	testPiProviderConnection: (providerId: string, config: PiProviderConfig, options?: InvokeOptions) => typedError<PiProviderTestResult, string>(__TAURI_INVOKE("test_pi_provider_connection", { providerId, config }, options)),
+	/**  Read status for all Pi subscription providers (`~/.pi/agent/auth.json` + Pi CLI probe). */
+	getPiSubscriptionsStatus: (options?: InvokeOptions) => typedError<PiSubscriptionsStatus, string>(__TAURI_INVOKE("get_pi_subscriptions_status", undefined, options)),
+	/**  Verify and refresh credentials for one subscription provider via `pi auth check`. */
+	checkPiSubscriptionAuth: (providerId: string, options?: InvokeOptions) => typedError<PiSubscriptionCheckResult, string>(__TAURI_INVOKE("check_pi_subscription_auth", { providerId }, options)),
+	/**  Save a plan API key directly into `~/.pi/agent/auth.json`. */
+	savePiSubscriptionApiKey: (providerId: string, apiKey: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_pi_subscription_api_key", { providerId, apiKey }, options)),
+	/**  Sign out / remove stored credentials for one subscription provider. */
+	logoutPiSubscription: (providerId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("logout_pi_subscription", { providerId }, options)),
+	/**  Build the command + environment to run `pi auth login <provider>` inside the in-app terminal. */
+	getPiSubscriptionLoginPlan: (providerId: string, useApiKey: boolean, noBrowser: boolean, options?: InvokeOptions) => typedError<PiSubscriptionLoginPlan, string>(__TAURI_INVOKE("get_pi_subscription_login_plan", { providerId, useApiKey, noBrowser }, options)),
+	/**  Launch `pi auth login <provider>` in the user's preferred external terminal. */
+	launchPiSubscriptionLogin: (providerId: string, useApiKey: boolean, noBrowser: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("launch_pi_subscription_login", { providerId, useApiKey, noBrowser }, options)),
+	/**  List available models for a subscription provider (via `pi --offline --list-models` with cache fallback). */
+	listPiSubscriptionModels: (providerId: string, options?: InvokeOptions) => typedError<string[], string>(__TAURI_INVOKE("list_pi_subscription_models", { providerId }, options)),
+	/**  Test a Pi subscription provider using an isolated temporary config and its single auth.json entry. */
+	testPiSubscriptionConnection: (providerId: string, modelId: string | null, options?: InvokeOptions) => typedError<PiProviderTestResult, string>(__TAURI_INVOKE("test_pi_subscription_connection", { providerId, modelId }, options)),
+	/**  Build a safe `models.json` overlay preset for a subscription provider. */
+	getPiSubscriptionOverlayPreset: (providerId: string, options?: InvokeOptions) => typedError<PiProviderConfig, string>(__TAURI_INVOKE("get_pi_subscription_overlay_preset", { providerId }, options)),
 	listPiSessions: (options?: InvokeOptions) => typedError<PiSessionSummary[], string>(__TAURI_INVOKE("list_pi_sessions", undefined, options)),
+	listPiSessionsPage: (offset: number, limit: number, options?: InvokeOptions) => typedError<SessionListPage<PiSessionSummary>, string>(__TAURI_INVOKE("list_pi_sessions_page", { offset, limit }, options)),
 	getPiSessionDetail: (sessionPath: string, options?: InvokeOptions) => typedError<PiSessionDetail, string>(__TAURI_INVOKE("get_pi_session_detail", { sessionPath }, options)),
 	deletePiSession: (sessionPath: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_pi_session", { sessionPath }, options)),
 	startPiSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("start_pi_sessions_watcher", undefined, options)),
@@ -526,6 +547,7 @@ export const commands = {
 	/**  Enable or disable one entry in the profile patch layer. */
 	setDshConfigEntryDisabled: (profile: string | null, entryId: string, disabled: boolean, expectedHash: string | null, options?: InvokeOptions) => typedError<DshConfigWriteResult, string>(__TAURI_INVOKE("set_dsh_config_entry_disabled", { profile, entryId, disabled, expectedHash }, options)),
 	listDshSessions: (options?: InvokeOptions) => typedError<DshSessionSummary[], string>(__TAURI_INVOKE("list_dsh_sessions", undefined, options)),
+	listDshSessionsPage: (offset: number, limit: number, options?: InvokeOptions) => typedError<SessionListPage<DshSessionSummary>, string>(__TAURI_INVOKE("list_dsh_sessions_page", { offset, limit }, options)),
 	getDshSessionDetail: (sessionPath: string, options?: InvokeOptions) => typedError<DshSessionDetail, string>(__TAURI_INVOKE("get_dsh_session_detail", { sessionPath }, options)),
 	deleteDshSession: (sessionPath: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_dsh_session", { sessionPath }, options)),
 	startDshSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("start_dsh_sessions_watcher", undefined, options)),
@@ -557,8 +579,14 @@ export const commands = {
 	prepareMinimaxChannelImport: (input: MinimaxChannelImportInput, options?: InvokeOptions) => typedError<MinimaxChannelImportResult, string>(__TAURI_INVOKE("prepare_minimax_channel_import", { input }, options)),
 	/**  List MiniMax sessions (read-only). */
 	listMinimaxSessions: (options?: InvokeOptions) => typedError<MinimaxSessionSummary[], string>(__TAURI_INVOKE("list_minimax_sessions", undefined, options)),
+	/**  List a paginated slice of MiniMax sessions (read-only, newest first). */
+	listMinimaxSessionsPage: (offset: number, limit: number, options?: InvokeOptions) => typedError<SessionListPage<MinimaxSessionSummary>, string>(__TAURI_INVOKE("list_minimax_sessions_page", { offset, limit }, options)),
 	/**  Read one MiniMax session with its messages (read-only). */
 	getMinimaxSessionDetail: (sessionDir: string, options?: InvokeOptions) => typedError<MinimaxSessionDetail, string>(__TAURI_INVOKE("get_minimax_session_detail", { sessionDir }, options)),
+	/**  Starts watching `<dataDir>/v2/sessions` for MiniMax session changes. */
+	startMinimaxSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("start_minimax_sessions_watcher", undefined, options)),
+	/**  Stops watching the MiniMax sessions directory. */
+	stopMinimaxSessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("stop_minimax_sessions_watcher", undefined, options)),
 	/**  Probe the mcode CLI (mcode --version). */
 	getMcodeCliStatus: (options?: InvokeOptions) => typedError<MinimaxCliStatus, string>(__TAURI_INVOKE("get_mcode_cli_status", undefined, options)),
 	/**  Install commands DroidGear shows for the mcode CLI. */
@@ -567,10 +595,33 @@ export const commands = {
 	getMcodeLaunchCommand: (options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("get_mcode_launch_command", undefined, options)),
 	/**  Launch the mcode CLI in the user's preferred external terminal. */
 	launchMcode: (cwd: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("launch_mcode", { cwd }, options)),
+	getAntigravityConfigStatus: (options?: InvokeOptions) => typedError<AntigravityConfigStatus, string>(__TAURI_INVOKE("get_antigravity_config_status", undefined, options)),
+	readAntigravityConfig: (options?: InvokeOptions) => typedError<AntigravityConfigSnapshot, string>(__TAURI_INVOKE("read_antigravity_config", undefined, options)),
+	saveAntigravityCliSettings: (settings: AntigravityCliSettings, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_antigravity_cli_settings", { settings }, options)),
+	addAntigravityTrustedWorkspace: (path: string, options?: InvokeOptions) => typedError<string[], string>(__TAURI_INVOKE("add_antigravity_trusted_workspace", { path }, options)),
+	removeAntigravityTrustedWorkspace: (path: string, options?: InvokeOptions) => typedError<string[], string>(__TAURI_INVOKE("remove_antigravity_trusted_workspace", { path }, options)),
+	saveAntigravityDesktopSettings: (settings: AntigravityDesktopUserSettings, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_antigravity_desktop_settings", { settings }, options)),
+	loadAntigravityMcpServers: (options?: InvokeOptions) => typedError<AntigravityMcpServer[], string>(__TAURI_INVOKE("load_antigravity_mcp_servers", undefined, options)),
+	saveAntigravityMcpServer: (server: AntigravityMcpServer, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_antigravity_mcp_server", { server }, options)),
+	toggleAntigravityMcpServer: (name: string, disabled: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("toggle_antigravity_mcp_server", { name, disabled }, options)),
+	deleteAntigravityMcpServer: (name: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_antigravity_mcp_server", { name }, options)),
+	getAgyCliStatus: (options?: InvokeOptions) => typedError<AntigravityCliStatus, string>(__TAURI_INVOKE("get_agy_cli_status", undefined, options)),
+	getAgyInstallCommands: (options?: InvokeOptions) => typedError<AntigravityInstallCommand[], string>(__TAURI_INVOKE("get_agy_install_commands", undefined, options)),
+	listAgyModels: (options?: InvokeOptions) => typedError<AntigravityModelOption[], string>(__TAURI_INVOKE("list_agy_models", undefined, options)),
+	getAgyQuotaUsage: (options?: InvokeOptions) => typedError<AntigravityQuotaUsage, string>(__TAURI_INVOKE("get_agy_quota_usage", undefined, options)),
+	getAgyLaunchCommand: (conversationId: string | null, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("get_agy_launch_command", { conversationId }, options)),
+	launchAgy: (cwd: string | null, conversationId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("launch_agy", { cwd, conversationId }, options)),
+	listAntigravitySessions: (options?: InvokeOptions) => typedError<AntigravitySessionSummary[], string>(__TAURI_INVOKE("list_antigravity_sessions", undefined, options)),
+	listAntigravitySessionsPage: (offset: number, limit: number, options?: InvokeOptions) => typedError<SessionListPage<AntigravitySessionSummary>, string>(__TAURI_INVOKE("list_antigravity_sessions_page", { offset, limit }, options)),
+	getAntigravitySessionDetail: (sessionId: string, source: string, options?: InvokeOptions) => typedError<AntigravitySessionDetail, string>(__TAURI_INVOKE("get_antigravity_session_detail", { sessionId, source }, options)),
+	startAntigravitySessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("start_antigravity_sessions_watcher", undefined, options)),
+	stopAntigravitySessionsWatcher: (options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("stop_antigravity_sessions_watcher", undefined, options)),
 	/**  Lists all session projects from ~/.factory/sessions directory. */
 	listSessionProjects: (options?: InvokeOptions) => typedError<SessionProject[], string>(__TAURI_INVOKE("list_session_projects", undefined, options)),
 	/**  Lists all sessions, optionally filtered by project. */
 	listSessions: (project: string | null, options?: InvokeOptions) => typedError<SessionSummary[], string>(__TAURI_INVOKE("list_sessions", { project }, options)),
+	/**  Lists a paginated slice of sessions, optionally filtered by project. */
+	listSessionsPage: (project: string | null, offset: number, limit: number, options?: InvokeOptions) => typedError<SessionListPage<SessionSummary>, string>(__TAURI_INVOKE("list_sessions_page", { project, offset, limit }, options)),
 	/**  Gets detailed session information including messages. */
 	getSessionDetail: (sessionPath: string, options?: InvokeOptions) => typedError<SessionDetail, string>(__TAURI_INVOKE("get_session_detail", { sessionPath }, options)),
 	/**  Starts watching the sessions directory for changes. */
@@ -668,6 +719,8 @@ export const commands = {
 	detectCodexApplyAuthConflict: (codexProfileId: string, options?: InvokeOptions) => typedError<CodexAuthConflictInfo, string>(__TAURI_INVOKE("detect_codex_apply_auth_conflict", { codexProfileId }, options)),
 	/**  Lists all Codex sessions from `<codex home>/sessions`. */
 	listCodexSessions: (options?: InvokeOptions) => typedError<CodexSessionSummary[], string>(__TAURI_INVOKE("list_codex_sessions", undefined, options)),
+	/**  Lists a paginated slice of Codex sessions (newest first). */
+	listCodexSessionsPage: (offset: number, limit: number, options?: InvokeOptions) => typedError<SessionListPage<CodexSessionSummary>, string>(__TAURI_INVOKE("list_codex_sessions_page", { offset, limit }, options)),
 	/**  Lists all Codex model providers aggregated from every configured profile. */
 	listCodexSessionProviders: (options?: InvokeOptions) => typedError<CodexSessionProvider[], string>(__TAURI_INVOKE("list_codex_session_providers", undefined, options)),
 	/**  Gets detailed Codex session information including messages. */
@@ -702,6 +755,26 @@ export const commands = {
 	saveImageTasks: (tasks: ImageTaskRecord[], options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_image_tasks", { tasks }, options)),
 	/**  Generates images with the model's configured protocol. */
 	createImageTask: (model: ImageModel, taskId: string, prompt: string, size: string, quality: string, count: number, imageUrls: string[], extraJson: string, options?: InvokeOptions) => typedError<ImageTaskSnapshot, string>(__TAURI_INVOKE("create_image_task", { model, taskId, prompt, size, quality, count, imageUrls, extraJson }, options)),
+	/**  Loads the chat models configured for the Playground. */
+	loadChatModels: (options?: InvokeOptions) => typedError<ChatModel[], string>(__TAURI_INVOKE("load_chat_models", undefined, options)),
+	/**  Persists the chat models configured for the Playground. */
+	saveChatModels: (models: ChatModel[], options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_chat_models", { models }, options)),
+	/**  Loads persisted Playground chat conversations. */
+	loadChatConversations: (options?: InvokeOptions) => typedError<ChatConversation[], string>(__TAURI_INVOKE("load_chat_conversations", undefined, options)),
+	/**  Persists Playground chat conversations. */
+	saveChatConversations: (conversations: ChatConversation[], options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_chat_conversations", { conversations }, options)),
+	/**
+	 *  Streams one chat completion with the model's configured protocol.
+	 * 
+	 *  Text, reasoning and usage deltas are emitted as `chat-stream` events keyed
+	 *  by `request_id`; the command returns the complete answer.
+	 */
+	streamChatCompletion: (model: ChatModel, requestId: string, messages: ChatRequestMessage[], systemPrompt: string, extraJson: string, options?: InvokeOptions) => typedError<ChatCompletionResult, string>(__TAURI_INVOKE("stream_chat_completion", { model, requestId, messages, systemPrompt, extraJson }, options)),
+	/**
+	 *  Stops an in-flight chat completion. Unknown or already-finished request
+	 *  ids are ignored.
+	 */
+	cancelChatCompletion: (requestId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("cancel_chat_completion", { requestId }, options)),
 	/**
 	 *  Saves a playground video or image wherever the user points the save dialog.
 	 * 
@@ -718,6 +791,377 @@ export const commands = {
 };
 
 /* Types */
+/**
+ *  Managed fields of `~/.gemini/antigravity-cli/settings.json`.
+ * 
+ *  Defaults match <https://antigravity.google/schemas/v1/settings.json>.
+ *  Writing removes keys whose values equal their schema defaults so the file
+ *  stays normalized in the same way `agy` itself writes it.
+ */
+export type AntigravityCliSettings = AntigravityCliSettings_Serialize | AntigravityCliSettings_Deserialize;
+
+/**
+ *  Managed fields of `~/.gemini/antigravity-cli/settings.json`.
+ * 
+ *  Defaults match <https://antigravity.google/schemas/v1/settings.json>.
+ *  Writing removes keys whose values equal their schema defaults so the file
+ *  stays normalized in the same way `agy` itself writes it.
+ */
+export type AntigravityCliSettings_Deserialize = {
+	model?: string | null,
+	/**  Read-only awareness of `modelProvider` (e.g. `"gemini"`). Never cleared by normal saves. */
+	modelProvider?: string | null,
+	orchestratorPlanner?: string | null,
+	orchestratorExecutor?: string | null,
+	/**  `None` = unset (CLI default: `auto` where available). `Some("")` = explicit default mode. */
+	agentMode?: string | null,
+	toolPermission?: string | null,
+	artifactReviewPolicy?: string | null,
+	enableTerminalSandbox?: boolean,
+	allowNonWorkspaceAccess?: boolean,
+	altScreenMode?: string | null,
+	colorScheme?: string | null,
+	lightColorScheme?: string | null,
+	darkColorScheme?: string | null,
+	runningLightSpeed?: string | null,
+	verbosity?: string | null,
+	showThinking?: boolean,
+	hideActiveItems?: boolean,
+	copyOnSelect?: boolean,
+	notifications?: boolean,
+	editor?: string | null,
+	editorMode?: string | null,
+	vimInsertFirst?: boolean,
+	queuedMessages?: string | null,
+	pickerGrouping?: string | null,
+	useG1Credits?: boolean,
+	showTips?: boolean,
+	showFeedbackSurvey?: boolean,
+	usageIndicators?: string[],
+	trustedWorkspaces?: string[],
+	permissions?: AntigravityPermissions_Deserialize,
+};
+
+/**
+ *  Managed fields of `~/.gemini/antigravity-cli/settings.json`.
+ * 
+ *  Defaults match <https://antigravity.google/schemas/v1/settings.json>.
+ *  Writing removes keys whose values equal their schema defaults so the file
+ *  stays normalized in the same way `agy` itself writes it.
+ */
+export type AntigravityCliSettings_Serialize = {
+	model?: string,
+	/**  Read-only awareness of `modelProvider` (e.g. `"gemini"`). Never cleared by normal saves. */
+	modelProvider?: string,
+	orchestratorPlanner?: string,
+	orchestratorExecutor?: string,
+	/**  `None` = unset (CLI default: `auto` where available). `Some("")` = explicit default mode. */
+	agentMode?: string,
+	toolPermission?: string,
+	artifactReviewPolicy?: string,
+	enableTerminalSandbox: boolean,
+	allowNonWorkspaceAccess: boolean,
+	altScreenMode?: string,
+	colorScheme?: string,
+	lightColorScheme?: string,
+	darkColorScheme?: string,
+	runningLightSpeed?: string,
+	verbosity?: string,
+	showThinking: boolean,
+	hideActiveItems: boolean,
+	copyOnSelect: boolean,
+	notifications: boolean,
+	editor?: string,
+	editorMode?: string,
+	vimInsertFirst: boolean,
+	queuedMessages?: string,
+	pickerGrouping?: string,
+	useG1Credits: boolean,
+	showTips: boolean,
+	showFeedbackSurvey: boolean,
+	usageIndicators: string[],
+	trustedWorkspaces: string[],
+	permissions: AntigravityPermissions_Serialize,
+};
+
+export type AntigravityCliStatus = AntigravityCliStatus_Serialize | AntigravityCliStatus_Deserialize;
+
+export type AntigravityCliStatus_Deserialize = {
+	installed: boolean,
+	program?: string | null,
+	version?: string | null,
+	error?: string | null,
+	desktopInstalled: boolean,
+	desktopPath?: string | null,
+};
+
+export type AntigravityCliStatus_Serialize = {
+	installed: boolean,
+	program?: string,
+	version?: string,
+	error?: string,
+	desktopInstalled: boolean,
+	desktopPath?: string,
+};
+
+export type AntigravityConfigSnapshot = AntigravityConfigSnapshot_Serialize | AntigravityConfigSnapshot_Deserialize;
+
+export type AntigravityConfigSnapshot_Deserialize = {
+	cli: AntigravityCliSettings_Deserialize,
+	desktop: AntigravityDesktopUserSettings_Deserialize,
+	plugins: AntigravityPluginSummary[],
+};
+
+export type AntigravityConfigSnapshot_Serialize = {
+	cli: AntigravityCliSettings_Serialize,
+	desktop: AntigravityDesktopUserSettings_Serialize,
+	plugins: AntigravityPluginSummary[],
+};
+
+export type AntigravityConfigStatus = {
+	rootDir: string,
+	cliSettingsPath: string,
+	cliSettingsExists: boolean,
+	desktopConfigPath: string,
+	desktopConfigExists: boolean,
+	mcpConfigPath: string,
+	mcpConfigExists: boolean,
+	cliSessionsDbExists: boolean,
+	desktopSessionsDbExists: boolean,
+	mcpServerCount: number,
+	trustedWorkspaceCount: number,
+};
+
+/**  Managed subset of `~/.gemini/config/config.json` -> `userSettings` (shared/Desktop). */
+export type AntigravityDesktopUserSettings = AntigravityDesktopUserSettings_Serialize | AntigravityDesktopUserSettings_Deserialize;
+
+/**  Managed subset of `~/.gemini/config/config.json` -> `userSettings` (shared/Desktop). */
+export type AntigravityDesktopUserSettings_Deserialize = {
+	permissionPreset?: string | null,
+	autoExecutionPolicy?: string | null,
+	nonWorkspaceFileAccessPolicy?: string | null,
+	enableTerminalSandbox?: boolean | null,
+	enableAdc?: boolean | null,
+	remoteControlHostname?: string | null,
+};
+
+/**  Managed subset of `~/.gemini/config/config.json` -> `userSettings` (shared/Desktop). */
+export type AntigravityDesktopUserSettings_Serialize = {
+	permissionPreset?: string,
+	autoExecutionPolicy?: string,
+	nonWorkspaceFileAccessPolicy?: string,
+	enableTerminalSandbox?: boolean,
+	enableAdc?: boolean,
+	remoteControlHostname?: string,
+};
+
+export type AntigravityInstallCommand = {
+	id: string,
+	label: string,
+	command: string,
+};
+
+export type AntigravityMcpServer = AntigravityMcpServer_Serialize | AntigravityMcpServer_Deserialize;
+
+export type AntigravityMcpServerConfig = AntigravityMcpServerConfig_Serialize | AntigravityMcpServerConfig_Deserialize;
+
+export type AntigravityMcpServerConfig_Deserialize = {
+	transport: AntigravityMcpTransport,
+	disabled?: boolean,
+	command?: string | null,
+	args?: string[] | null,
+	env?: { [key in string]: string } | null,
+	cwd?: string | null,
+	url?: string | null,
+	headers?: { [key in string]: string } | null,
+	/**  Timeout in seconds (`-1` disables timeouts, `0` / unset uses Antigravity defaults). */
+	timeoutSeconds?: number | null,
+};
+
+export type AntigravityMcpServerConfig_Serialize = {
+	transport: AntigravityMcpTransport,
+	disabled: boolean,
+	command?: string,
+	args?: string[],
+	env?: { [key in string]: string },
+	cwd?: string,
+	url?: string,
+	headers?: { [key in string]: string },
+	/**  Timeout in seconds (`-1` disables timeouts, `0` / unset uses Antigravity defaults). */
+	timeoutSeconds?: number,
+};
+
+export type AntigravityMcpServer_Deserialize = {
+	name: string,
+	config: AntigravityMcpServerConfig_Deserialize,
+};
+
+export type AntigravityMcpServer_Serialize = {
+	name: string,
+	config: AntigravityMcpServerConfig_Serialize,
+};
+
+export type AntigravityMcpTransport = "stdio" | "http";
+
+export type AntigravityModelOption = {
+	id: string,
+	label: string,
+};
+
+export type AntigravityPermissions = AntigravityPermissions_Serialize | AntigravityPermissions_Deserialize;
+
+export type AntigravityPermissions_Deserialize = {
+	allow?: string[],
+	ask?: string[],
+	deny?: string[],
+};
+
+export type AntigravityPermissions_Serialize = {
+	allow: string[],
+	ask: string[],
+	deny: string[],
+};
+
+/**  Read-only summary of plugins recorded in `~/.gemini/config/config.json`. */
+export type AntigravityPluginSummary = {
+	name: string,
+	enabled: boolean,
+};
+
+export type AntigravityQuotaBucket = AntigravityQuotaBucket_Serialize | AntigravityQuotaBucket_Deserialize;
+
+export type AntigravityQuotaBucket_Deserialize = {
+	id: string,
+	name: string,
+	description: string,
+	window: string,
+	remainingFraction: number | null,
+	resetTime?: string | null,
+	disabled: boolean,
+};
+
+export type AntigravityQuotaBucket_Serialize = {
+	id: string,
+	name: string,
+	description: string,
+	window: string,
+	remainingFraction: number | null,
+	resetTime?: string,
+	disabled: boolean,
+};
+
+export type AntigravityQuotaGroup = AntigravityQuotaGroup_Serialize | AntigravityQuotaGroup_Deserialize;
+
+export type AntigravityQuotaGroup_Deserialize = {
+	name: string,
+	description: string,
+	buckets: AntigravityQuotaBucket_Deserialize[],
+};
+
+export type AntigravityQuotaGroup_Serialize = {
+	name: string,
+	description: string,
+	buckets: AntigravityQuotaBucket_Serialize[],
+};
+
+export type AntigravityQuotaUsage = AntigravityQuotaUsage_Serialize | AntigravityQuotaUsage_Deserialize;
+
+export type AntigravityQuotaUsage_Deserialize = {
+	description: string,
+	groups: AntigravityQuotaGroup_Deserialize[],
+	fetchedAt: string,
+};
+
+export type AntigravityQuotaUsage_Serialize = {
+	description: string,
+	groups: AntigravityQuotaGroup_Serialize[],
+	fetchedAt: string,
+};
+
+export type AntigravitySessionDetail = AntigravitySessionDetail_Serialize | AntigravitySessionDetail_Deserialize;
+
+export type AntigravitySessionDetail_Deserialize = {
+	summary: AntigravitySessionSummary_Deserialize,
+	messages: AntigravitySessionMessage_Deserialize[],
+};
+
+export type AntigravitySessionDetail_Serialize = {
+	summary: AntigravitySessionSummary_Serialize,
+	messages: AntigravitySessionMessage_Serialize[],
+};
+
+export type AntigravitySessionMessage = AntigravitySessionMessage_Serialize | AntigravitySessionMessage_Deserialize;
+
+export type AntigravitySessionMessage_Deserialize = {
+	id: string,
+	stepIndex: number,
+	/**  `"user"` | `"assistant"` | `"tool"` | `"checkpoint"` | `"error"` */
+	role: string,
+	model?: string | null,
+	content: ContentBlock_Deserialize[],
+	timestamp: string,
+	exitCode?: number | null,
+};
+
+export type AntigravitySessionMessage_Serialize = {
+	id: string,
+	stepIndex: number,
+	/**  `"user"` | `"assistant"` | `"tool"` | `"checkpoint"` | `"error"` */
+	role: string,
+	model?: string,
+	content: ContentBlock_Serialize[],
+	timestamp: string,
+	exitCode?: number,
+};
+
+export type AntigravitySessionSummary = AntigravitySessionSummary_Serialize | AntigravitySessionSummary_Deserialize;
+
+export type AntigravitySessionSummary_Deserialize = {
+	id: string,
+	title: string,
+	preview: string,
+	/**  `"cli"` or `"desktop"`. */
+	source: string,
+	/**  Decoded primary workspace path from `workspace_uris` (empty if none). */
+	project: string,
+	projectId: string,
+	status: string,
+	stepCount: number,
+	model: string,
+	/**  Last modified timestamp in milliseconds since Unix epoch. */
+	modifiedAt: number | null,
+	/**  Last user input timestamp in milliseconds since Unix epoch. */
+	lastUserInputAt: number | null,
+	tokenUsage: TokenUsage,
+	parentConversationId?: string | null,
+	nestingDepth: number,
+	agentName?: string | null,
+	hasTranscript: boolean,
+};
+
+export type AntigravitySessionSummary_Serialize = {
+	id: string,
+	title: string,
+	preview: string,
+	/**  `"cli"` or `"desktop"`. */
+	source: string,
+	/**  Decoded primary workspace path from `workspace_uris` (empty if none). */
+	project: string,
+	projectId: string,
+	status: string,
+	stepCount: number,
+	model: string,
+	/**  Last modified timestamp in milliseconds since Unix epoch. */
+	modifiedAt: number | null,
+	/**  Last user input timestamp in milliseconds since Unix epoch. */
+	lastUserInputAt: number | null,
+	tokenUsage: TokenUsage,
+	parentConversationId?: string,
+	nestingDepth: number,
+	agentName?: string,
+	hasTranscript: boolean,
+};
+
 /**  Channel configuration */
 export type ApiChannel = {
 	/**  Unique identifier (UUID) */
@@ -955,6 +1399,170 @@ export type ChannelToken_Serialize = {
 
 /**  Channel types supported */
 export type ChannelType = "new-api" | "sub-2-api" | "cli-proxy-api" | "ollama" | "general" | "deep-seek";
+
+/**  Normalized result of one chat request. */
+export type ChatCompletionResult = ChatCompletionResult_Serialize | ChatCompletionResult_Deserialize;
+
+/**  Normalized result of one chat request. */
+export type ChatCompletionResult_Deserialize = {
+	content: string,
+	reasoning?: string | null,
+	usage?: ChatUsage | null,
+	finishReason?: string | null,
+	/**  True when the request was stopped locally before the upstream finished. */
+	stopped: boolean,
+};
+
+/**  Normalized result of one chat request. */
+export type ChatCompletionResult_Serialize = {
+	content: string,
+	reasoning: string | null,
+	usage: ChatUsage | null,
+	finishReason: string | null,
+	/**  True when the request was stopped locally before the upstream finished. */
+	stopped: boolean,
+};
+
+/**  A persisted playground chat conversation. */
+export type ChatConversation = ChatConversation_Serialize | ChatConversation_Deserialize;
+
+/**  A persisted playground chat conversation. */
+export type ChatConversation_Deserialize = {
+	id: string,
+	title: string,
+	modelId: string,
+	modelName: string,
+	systemPrompt: string,
+	extraJson: string,
+	messages: ChatMessage_Deserialize[],
+	createdAt: number,
+	updatedAt: number,
+};
+
+/**  A persisted playground chat conversation. */
+export type ChatConversation_Serialize = {
+	id: string,
+	title: string,
+	modelId: string,
+	modelName: string,
+	systemPrompt: string,
+	extraJson: string,
+	messages: ChatMessage_Serialize[],
+	createdAt: number,
+	updatedAt: number,
+};
+
+/**  One persisted message in a playground conversation. */
+export type ChatMessage = ChatMessage_Serialize | ChatMessage_Deserialize;
+
+/**  Role of a conversation message or a request message. */
+export type ChatMessageRole = "user" | "assistant";
+
+/**
+ *  Lifecycle of one assistant answer. `streaming` only survives in a saved
+ *  file when the app closed mid-response; loading marks it failed.
+ */
+export type ChatMessageStatus = "streaming" | "completed" | "failed";
+
+/**  One persisted message in a playground conversation. */
+export type ChatMessage_Deserialize = {
+	id: string,
+	role: ChatMessageRole,
+	content: string,
+	reasoning?: string | null,
+	status: ChatMessageStatus,
+	error?: string | null,
+	modelId?: string | null,
+	modelName?: string | null,
+	createdAt: number,
+	completedAt?: number | null,
+	usage?: ChatUsage | null,
+	finishReason?: string | null,
+};
+
+/**  One persisted message in a playground conversation. */
+export type ChatMessage_Serialize = {
+	id: string,
+	role: ChatMessageRole,
+	content: string,
+	reasoning: string | null,
+	status: ChatMessageStatus,
+	error: string | null,
+	modelId: string | null,
+	modelName: string | null,
+	createdAt: number,
+	completedAt: number | null,
+	usage: ChatUsage | null,
+	finishReason: string | null,
+};
+
+/**  A chat model configured for the playground. */
+export type ChatModel = ChatModel_Serialize | ChatModel_Deserialize;
+
+/**  A chat model configured for the playground. */
+export type ChatModel_Deserialize = {
+	id: string,
+	name: string,
+	modelId: string,
+	source: ChatSource_Deserialize,
+	protocol: ChatProtocol,
+};
+
+/**  A chat model configured for the playground. */
+export type ChatModel_Serialize = {
+	id: string,
+	name: string,
+	modelId: string,
+	source: ChatSource_Serialize,
+	protocol: ChatProtocol,
+};
+
+/**  Chat wire protocol used by a playground model. */
+export type ChatProtocol = 
+/**  OpenAI ChatCompletions (`/v1/chat/completions`). */
+"chat" | 
+/**  OpenAI Responses (`/v1/responses`). */
+"responses" | 
+/**  Anthropic Messages (`/v1/messages`). */
+"anthropic" | 
+/**  Gemini native `:streamGenerateContent` SSE. */
+"google";
+
+/**  One message sent to the upstream. */
+export type ChatRequestMessage = {
+	role: ChatMessageRole,
+	content: string,
+};
+
+/**  Where a chat model gets its endpoint and credentials. */
+export type ChatSource = ChatSource_Serialize | ChatSource_Deserialize;
+
+/**  Where a chat model gets its endpoint and credentials. */
+export type ChatSource_Deserialize = 
+/**
+ *  Reuse an existing channel. `token_id` is the token selected when the
+ *  model was imported; `None` lets the resolver pick the first active one.
+ */
+{ kind: "channel"; channelId: string; tokenId?: number | null } | 
+/**  A standalone endpoint with its own API key. */
+{ kind: "custom"; baseUrl: string; apiKey: string };
+
+/**  Where a chat model gets its endpoint and credentials. */
+export type ChatSource_Serialize = 
+/**
+ *  Reuse an existing channel. `token_id` is the token selected when the
+ *  model was imported; `None` lets the resolver pick the first active one.
+ */
+{ kind: "channel"; channelId: string; tokenId: number | null } | 
+/**  A standalone endpoint with its own API key. */
+{ kind: "custom"; baseUrl: string; apiKey: string };
+
+/**  Token usage reported by the upstream. */
+export type ChatUsage = {
+	promptTokens: number,
+	completionTokens: number,
+	totalTokens: number,
+};
 
 /**  Claude Code profile stored in DroidGear. */
 export type ClaudeCodeProfile = ClaudeCodeProfile_Serialize | ClaudeCodeProfile_Deserialize;
@@ -1421,6 +2029,7 @@ export type ConfigPaths_Deserialize = {
 	pi?: string | null,
 	omp?: string | null,
 	minimax?: string | null,
+	antigravity?: string | null,
 };
 
 /**  User-defined configuration paths (only stores explicitly set paths) */
@@ -1435,6 +2044,7 @@ export type ConfigPaths_Serialize = {
 	pi?: string,
 	omp?: string,
 	minimax?: string,
+	antigravity?: string,
 };
 
 export type ConnectionDiagnostics = ConnectionDiagnostics_Serialize | ConnectionDiagnostics_Deserialize;
@@ -2045,6 +2655,7 @@ export type EffectivePaths = {
 	pi: EffectivePath,
 	omp: EffectivePath,
 	minimax: EffectivePath,
+	antigravity: EffectivePath,
 };
 
 /**  Output format */
@@ -4207,6 +4818,24 @@ export type PiApplyResult_Serialize = {
 	startupReasons?: string[],
 };
 
+export type PiCliStatus = PiCliStatus_Serialize | PiCliStatus_Deserialize;
+
+export type PiCliStatus_Deserialize = {
+	installed: boolean,
+	program?: string | null,
+	version?: string | null,
+	supportsGoogleAiUltra: boolean,
+	error?: string | null,
+};
+
+export type PiCliStatus_Serialize = {
+	installed: boolean,
+	program?: string,
+	version?: string,
+	supportsGoogleAiUltra: boolean,
+	error?: string,
+};
+
 /**  Pi compatibility configuration. Unknown fields are retained for newer pi versions. */
 export type PiCompatConfig = PiCompatConfig_Serialize | PiCompatConfig_Deserialize;
 
@@ -4320,6 +4949,8 @@ export type PiCompatConfig_Serialize = {
 export type PiConfigStatus = {
 	configExists: boolean,
 	configPath: string,
+	authExists: boolean,
+	authPath: string,
 };
 
 /**
@@ -4657,6 +5288,130 @@ export type PiSettings_Serialize = {
 	defaultThinkingLevel?: string,
 };
 
+export type PiSubscriptionAuthKind = "oauth" | "apiKey" | "oauthOrApiKey";
+
+export type PiSubscriptionAuthState = "notConfigured" | "connectedOauth" | "oauthAccessExpired" | "connectedApiKey" | "connectedEnv" | "malformed";
+
+export type PiSubscriptionCatalogItem = PiSubscriptionCatalogItem_Serialize | PiSubscriptionCatalogItem_Deserialize;
+
+export type PiSubscriptionCatalogItem_Deserialize = {
+	providerId: string,
+	familyId: string,
+	name: string,
+	variantLabel?: string | null,
+	authKind: PiSubscriptionAuthKind,
+	loginFlow: PiSubscriptionLoginFlow,
+	supportsNoBrowser: boolean,
+	envVars: string[],
+	defaultModel: string,
+	builtinModels: string[],
+	minPiVersion?: string | null,
+	keyPrefixHint?: string | null,
+	guideUrl?: string | null,
+	termsUrl?: string | null,
+	expiryHintKey?: string | null,
+};
+
+export type PiSubscriptionCatalogItem_Serialize = {
+	providerId: string,
+	familyId: string,
+	name: string,
+	variantLabel?: string,
+	authKind: PiSubscriptionAuthKind,
+	loginFlow: PiSubscriptionLoginFlow,
+	supportsNoBrowser: boolean,
+	envVars: string[],
+	defaultModel: string,
+	builtinModels: string[],
+	minPiVersion?: string,
+	keyPrefixHint?: string,
+	guideUrl?: string,
+	termsUrl?: string,
+	expiryHintKey?: string,
+};
+
+export type PiSubscriptionCheckResult = PiSubscriptionCheckResult_Serialize | PiSubscriptionCheckResult_Deserialize;
+
+export type PiSubscriptionCheckResult_Deserialize = {
+	providerId: string,
+	/**  `"ready"` | `"not_ready"` | `"invalid"` */
+	status: string,
+	authType?: string | null,
+	reason?: string | null,
+	message: string,
+};
+
+export type PiSubscriptionCheckResult_Serialize = {
+	providerId: string,
+	/**  `"ready"` | `"not_ready"` | `"invalid"` */
+	status: string,
+	authType?: string,
+	reason?: string,
+	message: string,
+};
+
+export type PiSubscriptionLoginFlow = "browser" | "browserOrDeviceCode" | "deviceCode" | "apiKey";
+
+export type PiSubscriptionLoginPlan = {
+	providerId: string,
+	program: string,
+	args: string[],
+	command: string,
+	env: { [key in string]: string },
+};
+
+export type PiSubscriptionStatusItem = PiSubscriptionStatusItem_Serialize | PiSubscriptionStatusItem_Deserialize;
+
+export type PiSubscriptionStatusItem_Deserialize = {
+	providerId: string,
+	state: PiSubscriptionAuthState,
+	storedType?: string | null,
+	activeEnvVar?: string | null,
+	accessExpiresAt?: number | null,
+	hasRefreshToken: boolean,
+	hasDpopKey: boolean,
+	accountModelsCount?: number | null,
+	availableModels: string[],
+	liveOverlayConfigured: boolean,
+	cliSupported: boolean,
+	error?: string | null,
+};
+
+export type PiSubscriptionStatusItem_Serialize = {
+	providerId: string,
+	state: PiSubscriptionAuthState,
+	storedType?: string,
+	activeEnvVar?: string,
+	accessExpiresAt?: number,
+	hasRefreshToken: boolean,
+	hasDpopKey: boolean,
+	accountModelsCount?: number,
+	availableModels: string[],
+	liveOverlayConfigured: boolean,
+	cliSupported: boolean,
+	error?: string,
+};
+
+export type PiSubscriptionsStatus = PiSubscriptionsStatus_Serialize | PiSubscriptionsStatus_Deserialize;
+
+export type PiSubscriptionsStatus_Deserialize = {
+	authPath: string,
+	authExists: boolean,
+	authParseError?: string | null,
+	cli: PiCliStatus_Deserialize,
+	catalog: PiSubscriptionCatalogItem_Deserialize[],
+	items: PiSubscriptionStatusItem_Deserialize[],
+};
+
+export type PiSubscriptionsStatus_Serialize = {
+	authPath: string,
+	authExists: boolean,
+	authParseError?: string,
+	cli: PiCliStatus_Serialize,
+	catalog: PiSubscriptionCatalogItem_Serialize[],
+	items: PiSubscriptionStatusItem_Serialize[],
+};
+
 export type PiTokenUsage = {
 	inputTokens: number | null,
 	outputTokens: number | null,
@@ -4778,6 +5533,18 @@ export type SessionDetail_Serialize = {
 	tokenUsage: TokenUsage,
 	inclusiveTokenUsage?: TokenUsage,
 	messages: SessionMessage_Serialize[],
+};
+
+/**
+ *  Generic paginated slice returned by `list_*_sessions_page` commands so UI
+ *  sidebars paint the newest sessions immediately instead of waiting for a full
+ *  directory scan and parse.
+ */
+export type SessionListPage<T> = {
+	items: T[],
+	total: number,
+	nextOffset: number,
+	hasMore: boolean,
 };
 
 /**  Session message */

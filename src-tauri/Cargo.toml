@@ -1,6 +1,6 @@
 [package]
 name = "droidgear"
-version = "1.4.4"
+version = "1.5.1"
 description = "BYOK Model Configuration for Factory Droid"
 authors = ["you"]
 edition = "2021"
@@ -41,6 +41,7 @@ tauri-plugin-global-shortcut = "3.0.0-alpha.3"
 log = "0.4"
 regex = "1"
 reqwest = { version = "0.13", features = ["json", "cookies", "query"] }
+tokio = { version = "1", features = ["sync"] }
 minisign-verify = "0.3"
 dirs = "7"
 notify = { version = "8", default-features = false, features = ["macos_fsevent"] }
